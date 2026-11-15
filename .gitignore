@@ -1,0 +1,43 @@
+# IntelliJ and local editor metadata
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+out/
+
+# Maven and JVM build output
+target/
+*.class
+hs_err_pid*.log
+replay_pid*.log
+*.log
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+.angular/cache/
+coverage/
+.npm/
+*.tsbuildinfo
+
+# Local environment, credentials, and overrides
+.local/
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local.properties
+docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml
+*.jks
+*.p12
+*.pfx
+*.key
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
