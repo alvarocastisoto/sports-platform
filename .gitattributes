@@ -1,2 +1,4 @@
 mvnw text eol=lf
 mvnw.cmd text eol=crlf
+
+docker/postgres/init-keycloak.sh text eol=lf

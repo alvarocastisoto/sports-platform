@@ -18,6 +18,24 @@ Abre el POM raíz como proyecto Maven en IntelliJ, selecciona Maven Wrapper y co
 .\mvnw.cmd -pl backend/api-gateway verify
 ```
 
-Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Quedan pendientes las rutas del gateway, Keycloak, Kafka y la lógica de negocio.
+Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Quedan pendientes las rutas del gateway, la integración de Keycloak con las aplicaciones, Kafka y la lógica de negocio.
 
 Consulta la [guía del entorno](docs/entorno-backend.md) para el diagnóstico inicial del equipo.
+
+## PostgreSQL y Keycloak locales
+
+Docker Compose inicia PostgreSQL 18.7 y Keycloak 26.8.2 para desarrollo. Copia `.env.example` a `.env` y define `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD` con valores locales propios. No guardes credenciales reales en Git. Los puertos publicados por defecto son PostgreSQL `127.0.0.1:5432` y la consola de Keycloak `http://127.0.0.1:8180`; puedes cambiar `POSTGRES_PORT` o `KEYCLOAK_PORT` en `.env` para evitar conflictos.
+
+Inicia y espera a que ambos servicios estén listos:
+
+```sh
+docker compose up -d --wait
+docker compose ps
+docker compose exec -T postgres psql -U postgres -d postgres -c 'SELECT 1'
+```
+
+El script `docker/postgres/init-keycloak.sh` corre solo al inicializar un volumen vacío. Crea el rol de login `keycloak`, sin privilegios de superusuario, y la base de datos `keycloak` con ese rol como propietario. Keycloak persiste sus datos en esa base PostgreSQL. El volumen nombrado `postgres_data` conserva la base al detener o recrear contenedores; no uses `docker compose down -v` salvo que quieras eliminarla.
+
+Para rotar la contraseña de conexión después de la inicialización, entra a `docker compose exec postgres psql -U postgres -d postgres` y ejecuta `\password keycloak`, que la solicita sin incluirla en el comando. Actualiza `KEYCLOAK_DB_PASSWORD` en `.env` con el mismo valor y recrea Keycloak con `docker compose up -d --force-recreate keycloak`. Cambiar solo `.env` no modifica el rol ni vuelve a ejecutar el script de inicialización. Para restablecer todo desde cero, elimina el volumen conscientemente con `docker compose down -v` y vuelve a iniciar; esto borra los datos persistidos, incluidos los realms.
+
+El acceso administrativo inicial usa `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD`. La contraseña bootstrap se consume al crear el usuario administrador inicial y editar `.env` después no cambia su credencial existente; rota la contraseña desde la consola. La consola está en `http://127.0.0.1:8180/admin/`. Los healthchecks esperan `pg_isready` y el endpoint interno de Keycloak `/health/ready` en el puerto de gestión 9000.
