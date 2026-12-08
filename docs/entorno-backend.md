@@ -30,7 +30,25 @@ La comprobación inicial de WSL tenía acceso restringido desde la herramienta; 
 
 ## 2. Versiones y compatibilidad elegidas
 
-Esta es una propuesta documentada para los siguientes incrementos. Las versiones indicadas aquí no se han instalado todas.
+El backend se verificó en Linux con las versiones declaradas en el POM y el Wrapper. El inventario original y las propuestas para servicios adicionales se mantienen como referencia histórica.
+
+| Herramienta | Versión comprobada | Compatibilidad y fuente oficial |
+| --- | --- | --- |
+| Java | Eclipse Temurin 25.0.5+8 LTS | Boot 4.1.2 admite Java 17 a 27. [Temurin 25.0.5+8](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5%2B8) · [Requisitos de Boot 4.1.2](https://github.com/spring-projects/spring-boot/blob/v4.1.2/documentation/spring-boot-docs/src/docs/antora/modules/ROOT/pages/system-requirements.adoc) |
+| Spring Boot | 4.1.2 | Versión fijada en el POM raíz. [Publicación oficial](https://github.com/spring-projects/spring-boot/releases/tag/v4.1.2) |
+| Spring Cloud | 2025.1.4 | Cloud Commons 5.0.4 admite Boot 4.0.x y 4.1.x. [BOM del release train](https://github.com/spring-cloud/spring-cloud-release/blob/v2025.1.4/spring-cloud-dependencies/pom.xml) · [Verificador de compatibilidad](https://github.com/spring-cloud/spring-cloud-commons/blob/v5.0.4/spring-cloud-commons/src/main/java/org/springframework/cloud/configuration/CompatibilityVerifierProperties.java) |
+| Maven | 3.10.1 mediante Wrapper | Boot requiere Maven 3.6.3 o posterior. [Distribución oficial](https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.1/) |
+
+Con el JDK 25 activo, se ejecutaron los siguientes comandos. El Wrapper mostró Maven 3.10.1 con Java 25.0.5 y el reactor completó las cinco pruebas de arranque.
+
+```bash
+./mvnw -version
+./mvnw clean verify
+```
+
+Las pruebas de arranque de dominio prescinden del origen de datos. Las pruebas contra PostgreSQL y el flujo de aplicación se siguen en sus incidencias de integración.
+
+### Inventario inicial y tecnologías adicionales
 
 | Componente | Base elegida / estado |
 | --- | --- |
