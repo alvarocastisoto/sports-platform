@@ -66,32 +66,26 @@ Fuentes oficiales consultadas:
 - [Testcontainers con Boot](https://docs.spring.io/spring-boot/reference/testing/testcontainers.html)
 - [Versiones de Docker Desktop](https://docs.docker.com/desktop/release-notes/)
 
-## 3. Paso inmediato: IntelliJ, JDK y terminal
+## 3. IntelliJ y JDK 25
 
-1. Abre IntelliJ y selecciona **Open** con la carpeta `C:\Users\varov\Documents\sports-platform`.
-2. En **File > Project Structure > SDKs**, revisa `temurin-25`. Su ruta comprobada es `C:\Program Files\Eclipse Adoptium\jdk-25.0.4.101-hotspot`.
-3. Para actualizar el parche, utiliza **Download JDK**, versión **25**, distribución **Eclipse Temurin**, y comprueba que ofrece **25.0.5**. Si no está disponible en el catálogo del IDE, usa la descarga oficial de Adoptium. No descargues una versión EA. Comprueba `bin\java.exe -version` en la nueva ruta y consérvala para el script.
-4. En **Project**, selecciona el JDK 25 que vayas a usar como **Project SDK** y **Language level: 25**, sin funcionalidades preview. Después de actualizar, selecciona el SDK nuevo en todos los lugares indicados aquí.
-5. Configura **Project Encoding** y **Global Encoding** como **UTF-8** en **Settings > Editor > File Encodings**.
-6. En la terminal PowerShell de IntelliJ ejecuta:
+1. Abre el `pom.xml` raíz en IntelliJ IDEA como proyecto Maven.
+2. En **File > Project Structure > SDKs**, registra Eclipse Temurin 25.0.5+8 mediante **Download JDK** o selecciona la instalación existente.
+3. En **Project**, selecciona ese SDK y el nivel de lenguaje **25**, sin funcionalidades preview.
+4. En **Settings > Build, Execution, Deployment > Build Tools > Maven**, selecciona **Use Maven wrapper**. En **Runner > JRE** elige **Project JDK**.
+5. En la terminal PowerShell de IntelliJ, desde la raíz, ejecuta:
 
 ```powershell
-Set-Location 'C:\Users\varov\Documents\sports-platform'
 . .\scripts\Use-Java25.ps1
 java -version
 javac -version
-mvn -version
+.\mvnw.cmd -version
 ```
 
-Los tres comandos deben indicar Java 25. El punto y espacio inicial del script son intencionados: permiten aplicar su configuración en la terminal actual.
+Si el JDK está en otra ruta, pasa su directorio raíz al script mediante `-JdkHome`. El script ajusta la terminal actual.
 
-El script modifica únicamente `JAVA_HOME` y `PATH` del proceso actual; las nuevas terminales conservan la configuración general de Windows hasta que lo ejecutes en ellas. No se ha modificado el perfil de PowerShell ni el `JAVA_HOME` permanente.
+El inventario inicial registra la selección de Temurin 25 en IntelliJ en Windows. En Cloud Linux se verificaron de nuevo `java -version` y `javac -version` con Temurin 25.0.5+8. Una clase temporal compilada con `javac --release 25` se ejecutó con Java 25 e imprimió `JAVA25_COMPILE_AND_RUN_OK`. La selección del SDK en el IDE corresponde a la comprobación previa en Windows.
 
-Cuando instales el nuevo parche, usa `-JdkHome` con su ruta real. Por ejemplo, invoca el mismo script y añade ese parámetro; no adivines el nombre de la nueva carpeta. Su valor por defecto sigue apuntando al JDK 25.0.4.1 instalado y probado.
-
-El Java con el que arranca IntelliJ (JetBrains Runtime) es independiente del SDK de compilación del proyecto. Mantén el runtime recomendado por JetBrains.
-
-Referencia: [Java soportado por IntelliJ](https://www.jetbrains.com/help/idea/supported-java-versions.html).
+[Versiones de Java soportadas por IntelliJ](https://www.jetbrains.com/help/idea/supported-java-versions.html) · [Configuración del SDK](https://www.jetbrains.com/help/idea/sdk.html)
 
 ## 4. Maven en IntelliJ
 
