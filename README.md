@@ -39,3 +39,7 @@ El script `docker/postgres/init-keycloak.sh` corre solo al inicializar un volume
 Para rotar la contraseña de conexión después de la inicialización, entra a `docker compose exec postgres psql -U postgres -d postgres` y ejecuta `\password keycloak`, que la solicita sin incluirla en el comando. Actualiza `KEYCLOAK_DB_PASSWORD` en `.env` con el mismo valor y recrea Keycloak con `docker compose up -d --force-recreate keycloak`. Cambiar solo `.env` no modifica el rol ni vuelve a ejecutar el script de inicialización. Para restablecer todo desde cero, elimina el volumen conscientemente con `docker compose down -v` y vuelve a iniciar; esto borra los datos persistidos, incluidos los realms.
 
 El acceso administrativo inicial usa `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD`. La contraseña bootstrap se consume al crear el usuario administrador inicial y editar `.env` después no cambia su credencial existente; rota la contraseña desde la consola. La consola está en `http://127.0.0.1:8180/admin/`. Los healthchecks esperan `pg_isready` y el endpoint interno de Keycloak `/health/ready` en el puerto de gestión 9000.
+
+## Aplicación móvil
+
+Consulta el [arranque web y la configuración de Capacitor](mobile-app/README.md).

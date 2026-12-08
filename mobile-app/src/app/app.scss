@@ -1,0 +1,61 @@
+.shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  padding: calc(0.75rem + env(safe-area-inset-top)) max(1rem, 5vw) 0.75rem;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.brand {
+  color: var(--ion-text-color);
+  font-size: 1.125rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+nav a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border-radius: 0.5rem;
+  color: var(--ion-text-color);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+nav a:hover,
+nav a.active {
+  background: var(--app-selected);
+  color: var(--app-accent);
+}
+
+main {
+  position: relative;
+}
+
+@media (max-width: 34rem) {
+  nav {
+    width: 100%;
+  }
+
+  nav a {
+    flex: 1;
+    padding-inline: 0.25rem;
+  }
+}

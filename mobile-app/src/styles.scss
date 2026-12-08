@@ -1,0 +1,37 @@
+@import '@ionic/angular/css/core.css';
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/palettes/dark.system.css';
+
+:root {
+  color-scheme: light;
+  --ion-font-family: system-ui, sans-serif;
+  --ion-background-color: #f5f7fa;
+  --ion-text-color: #17243a;
+  --app-surface: #fff;
+  --app-border: #dce2eb;
+  --app-muted: #526179;
+  --app-selected: #e6effc;
+  --app-accent: #1a4f9b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root,
+  :root.ios,
+  :root.md {
+    color-scheme: dark;
+    --ion-background-color: #121b2b;
+    --ion-text-color: #edf2fb;
+    --app-surface: #182337;
+    --app-border: #39465c;
+    --app-muted: #b6c3d6;
+    --app-selected: #263d5d;
+    --app-accent: #a9cdff;
+  }
+}
+
+a:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 3px;
+}
