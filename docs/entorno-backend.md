@@ -113,22 +113,16 @@ Referencia: [Java soportado por IntelliJ](https://www.jetbrains.com/help/idea/su
 
 ## 4. Maven en IntelliJ
 
-En **Settings > Build, Execution, Deployment > Build Tools > Maven**:
+En **Settings > Build, Execution, Deployment > Build Tools > Maven**, selecciona **Use Maven wrapper**. En **Runner > JRE** y, si está disponible, **JDK for importer**, elige Java 25 o **Project JDK**. Deja **Skip tests** y **Work offline** desmarcados para la verificación habitual.
 
-- Durante esta preparación, Maven home puede apuntar al Maven 3.9.16 ya comprobado: `C:\ProgramData\chocolatey\lib\maven\apache-maven-3.9.16`.
-- En **Runner > JRE**, elige el **Project JDK** / Java 25. Mantén **Skip tests** desmarcado.
-- Si la versión del IDE muestra **JDK for importer**, selecciona también Java 25 / Project JDK. Se puede localizar usando el buscador de Settings.
-- Mantén desactivado **Work offline** para poder resolver dependencias.
-- Mantén el repositorio Maven local y el archivo de ajustes del usuario predeterminados salvo que aparezca una necesidad concreta.
-
-Al crear el proyecto mínimo añadiremos Maven Wrapper con 3.10.1 y seleccionaremos **Use Maven wrapper**. Aún no existen `mvnw.cmd` ni `pom.xml`, por lo que los comandos siguientes son criterios del próximo incremento, no comandos ejecutables ahora:
+Desde PowerShell, con el JDK del proyecto activo:
 
 ```powershell
 .\mvnw.cmd -version
 .\mvnw.cmd clean verify
 ```
 
-Fuentes: [Maven en IntelliJ](https://www.jetbrains.com/help/idea/maven.html) y [Maven Runner](https://www.jetbrains.com/help/idea/maven-runner.html).
+[Documentación de Maven en IntelliJ](https://www.jetbrains.com/help/idea/maven.html) · [Maven Runner](https://www.jetbrains.com/help/idea/maven-runner.html)
 
 ## 5. Plugins
 
