@@ -20,7 +20,7 @@ Abre el POM raíz como proyecto Maven en IntelliJ, selecciona Maven Wrapper y co
 
 Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Quedan pendientes las rutas del gateway, la integración de Keycloak con las aplicaciones, Kafka y la lógica de negocio.
 
-Consulta la [guía del entorno](docs/entorno-backend.md) para el diagnóstico inicial del equipo.
+Consulta la [guía del entorno](docs/entorno-backend.md) para el diagnóstico inicial del equipo y la [propuesta de arquitectura](docs/architecture/README.md) para límites, contratos y flujos previstos.
 
 ## PostgreSQL y Keycloak locales
 
