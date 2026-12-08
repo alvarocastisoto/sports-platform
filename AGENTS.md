@@ -26,6 +26,18 @@ Estado: propuesta v0.1. Este archivo contiene las instrucciones comunes para age
 
 Estos roles son un protocolo, no una afirmación de que existan agentes activos. Si el entorno no admite subagentes, un único agente puede recorrer los roles secuencialmente y declarar esa limitación. No iniciar agentes para tareas triviales. Preferir delegaciones acotadas y evitar agentes escribiendo simultáneamente los mismos archivos.
 
+## Delegación alternativa en Cloud
+
+Si la carga automática de .codex/config.toml o .codex/agents/ está deshabilitada o no puede verificarse, utilizar este protocolo sin modificar las restricciones del entorno:
+
+- El Orchestrator leerá la configuración común y los perfiles TOML del repositorio, que son la fuente de verdad para roles, modelos y razonamiento.
+- Utilizará las herramientas nativas de delegación de la sesión cuando estén disponibles y la tarea lo requiera. Transmitirá explícitamente las instrucciones del perfil, las referencias a AGENTS.md y los estándares aplicables, el alcance y los criterios de aceptación.
+- Solicitará el modelo y el nivel de razonamiento declarados cuando la herramienta admita seleccionarlos. Si no puede seleccionarlos o verificar su aplicación efectiva, declarará esa limitación; no afirmará que se ha cargado el perfil automáticamente.
+- Coordinará un máximo de dos subagentes activos a la vez y una profundidad de uno: solo el Orchestrator delega. Cerrará los subagentes al recibir sus entregas antes de abrir otros. Estos límites son reglas operativas de coordinación, no garantías de imposición técnica por la plataforma.
+- Para tareas que requieran los tres roles, seguirá la secuencia Lead → Worker → Reviewer, transmitiendo el diseño y los criterios al Worker y el diff y la evidencia al Reviewer. Mantendrá la revisión independiente cuando sea posible.
+- No iniciará instancias adicionales de Codex CLI para aplicar este protocolo ni modificará permisos del sandbox o ajustes de confianza, ni habilitará conexiones no autorizadas.
+- Si no hay herramientas nativas de delegación, aplicará los roles secuencialmente en una sola sesión y declarará que no hubo revisión independiente. Respetará los controles de aprobación humana y registrará las capacidades no disponibles.
+
 ## Flujo de trabajo
 
 1. Understand: objetivo, contexto, restricciones y criterios de aceptación.
