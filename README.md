@@ -20,7 +20,7 @@ Abre el POM raíz como proyecto Maven en IntelliJ, selecciona Maven Wrapper y co
 .\mvnw.cmd -pl backend/api-gateway verify
 ```
 
-Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Quedan pendientes las rutas del gateway, la integración de Keycloak con las aplicaciones, Kafka y la lógica de negocio.
+Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Consulta la [guía del gateway](backend/api-gateway/README.md) para probar sus rutas iniciales. La integración de Keycloak con las aplicaciones, Kafka y la lógica de negocio se abordan en incrementos posteriores.
 
 Consulta la [guía del entorno](docs/entorno-backend.md) para el diagnóstico inicial del equipo y la [propuesta de arquitectura](docs/architecture/README.md) para límites, contratos y flujos previstos.
 
