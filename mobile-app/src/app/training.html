@@ -1,0 +1,98 @@
+<ion-content>
+  <section class="page">
+    <p class="eyebrow">FUERZA</p>
+    <h1>Nuevo entrenamiento</h1>
+    <form #form="ngForm" (ngSubmit)="save(form)" ngNativeValidate>
+      <fieldset [disabled]="saving()">
+        <label
+          >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
+        /></label>
+        @for (exercise of exercises; track exercise; let i = $index) {
+          <article>
+            <div class="row">
+              <h2>Ejercicio {{ i + 1 }}</h2>
+              @if (exercises.length > 1) {
+                <button type="button" class="quiet" (click)="exercises.splice(i, 1)">
+                  Quitar ejercicio
+                </button>
+              }
+            </div>
+            <label
+              >Nombre del ejercicio
+              <input
+                name="name-{{ i }}"
+                placeholder="Ej. Press de banca"
+                [(ngModel)]="exercise.exerciseName"
+                maxlength="100"
+                required
+                pattern=".*\S.*"
+              />
+            </label>
+            @for (set of exercise.sets; track set; let j = $index) {
+              <div class="row">
+                <h3>Serie {{ j + 1 }}</h3>
+                @if (exercise.sets.length > 1) {
+                  <button type="button" class="quiet" (click)="exercise.sets.splice(j, 1)">
+                    Quitar serie
+                  </button>
+                }
+              </div>
+              <div class="fields">
+                <label
+                  >Repeticiones<input
+                    name="reps-{{ i }}-{{ j }}"
+                    [(ngModel)]="set.repetitions"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                /></label>
+                <label
+                  >Peso<input
+                    name="weight-{{ i }}-{{ j }}"
+                    [(ngModel)]="set.weight"
+                    type="number"
+                    min="0"
+                    step="0.001"
+                    required
+                /></label>
+                <label
+                  >Unidad<select name="unit-{{ i }}-{{ j }}" [(ngModel)]="set.weightUnit">
+                    <option>kg</option>
+                    <option>lb</option>
+                  </select></label
+                >
+                <label
+                  >Carga<select name="mode-{{ i }}-{{ j }}" [(ngModel)]="set.weightMode">
+                    <option value="TOTAL">Total</option>
+                    <option value="PER_DUMBBELL">Por mancuerna</option>
+                  </select></label
+                >
+                <label
+                  >RPE opcional<input
+                    name="rpe-{{ i }}-{{ j }}"
+                    [(ngModel)]="set.rpe"
+                    type="number"
+                    min="1"
+                    max="10"
+                    step="0.1"
+                    placeholder="1–10"
+                /></label>
+              </div>
+            }
+            <button type="button" class="quiet" (click)="addSet(exercise)">+ Añadir serie</button>
+          </article>
+        }
+        <div class="row">
+          <button type="button" class="quiet" (click)="addExercise()">+ Añadir ejercicio</button>
+          <button type="submit">{{ saving() ? 'Guardando…' : 'Guardar entrenamiento' }}</button>
+        </div>
+      </fieldset>
+      @if (failed()) {
+        <p role="alert">
+          No se pudo confirmar el registro. Comprueba el historial antes de volver a guardar.
+        </p>
+      }
+    </form>
+  </section>
+</ion-content>

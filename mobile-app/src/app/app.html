@@ -9,9 +9,30 @@
           </a>
         }
       </nav>
+      @if (session.signedIn()) {
+        <button class="quiet" (click)="session.logout()">Cerrar sesión</button>
+        @if (session.failed()) {
+          <p role="alert">No se pudo cerrar la sesión.</p>
+        }
+      }
     </header>
     <main>
-      <ion-router-outlet />
+      @if (session.signedIn()) {
+        <ion-router-outlet />
+      } @else {
+        <section class="page welcome">
+          <p class="eyebrow">DIARIO DE FUERZA</p>
+          <h1>Tu entrenamiento,<br />serie a serie.</h1>
+          <p>
+            Registra ejercicios, cargas y repeticiones. Consulta tus sesiones desde cualquier
+            dispositivo.
+          </p>
+          @if (session.failed()) {
+            <p role="alert">No se pudo iniciar la sesión. Vuelve a intentarlo.</p>
+          }
+          <button (click)="session.login()">Iniciar sesión</button>
+        </section>
+      }
     </main>
   </div>
 </ion-app>
