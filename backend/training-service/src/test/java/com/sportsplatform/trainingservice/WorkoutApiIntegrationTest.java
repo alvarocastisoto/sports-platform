@@ -102,6 +102,9 @@ class WorkoutApiIntegrationTest {
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts'].post.responses['401']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get.responses['404']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get").exists());
     }
