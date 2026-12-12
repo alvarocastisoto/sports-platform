@@ -11,6 +11,9 @@
       </nav>
       @if (session.signedIn()) {
         <button class="quiet" (click)="session.logout()">Cerrar sesión</button>
+        @if (session.failed()) {
+          <p role="alert">No se pudo cerrar la sesión.</p>
+        }
       }
     </header>
     <main>

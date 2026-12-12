@@ -31,7 +31,7 @@ export interface HistoryPage {
 @Injectable({ providedIn: 'root' })
 export class Workouts {
   private readonly session = inject(Session);
-  private readonly url = 'http://localhost:8080/api/v1/workouts';
+  private readonly url = '/api/v1/workouts';
 
   create(performedAt: string, exercises: Exercise[]) {
     return this.request<Workout>('', JSON.stringify({ performedAt, exercises }));

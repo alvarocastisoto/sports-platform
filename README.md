@@ -78,3 +78,24 @@ El acceso administrativo inicial usa `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD
 ## Aplicación móvil
 
 Consulta el [arranque web y la configuración de Capacitor](mobile-app/README.md).
+
+## Verificación completa del MVP
+
+Necesitas Java 25, Docker con contenedores Linux, Compose v2 y Node 24.15 o posterior de la serie 24. Desde la raíz, deja libres los puertos 4200, 28080, 8082, 8180 y 25432. Detén antes cualquier instancia manual del proyecto que los use.
+
+```bash
+./mvnw verify
+cd mobile-app
+npm ci
+npm test -- --watch=false
+npm run build
+npx playwright install chromium
+cd ..
+node scripts/verify-mvp.mjs
+```
+
+En Windows usa `.\mvnw.cmd verify`. Si tienes Edge instalado, puedes omitir la instalación de Chromium y ejecutar `$env:PLAYWRIGHT_CHANNEL="msedge"` en PowerShell antes del último comando.
+
+El script usa los JAR generados por Maven, crea un proyecto Compose temporal con credenciales aleatorias, importa el realm, aprovisiona PostgreSQL y crea dos cuentas de prueba. Arranca training, gateway e Ionic. Playwright verifica el inicio y cierre de sesión, registro, historial, detalle y aislamiento. Al terminar retira los servicios y el volumen de ese proyecto temporal. El arranque manual usa la infraestructura local persistente de las secciones anteriores.
+
+Para uso interactivo inicia Compose, configura training y arráncalo según la guía anterior. En terminales separadas ejecuta `./mvnw -pl backend/api-gateway spring-boot:run` y `npm start` desde `mobile-app` para el frontend. Abre [la aplicación](http://localhost:4200). La integración web usa el emisor de Keycloak en localhost y los puertos predeterminados.

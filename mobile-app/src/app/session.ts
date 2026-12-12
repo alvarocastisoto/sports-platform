@@ -25,11 +25,17 @@ export class Session {
     } catch {
       this.failed.set(true);
     }
-    if (location.pathname === '/auth/callback') history.replaceState(null, '', '/inicio');
+    if (location.pathname === '/auth/callback') {
+      const path = sessionStorage.getItem('returnPath') ?? '';
+      sessionStorage.removeItem('returnPath');
+      const local = /^\/(inicio|entrenar|historial(\/[a-f0-9-]{36})?|progreso)$/i.test(path);
+      history.replaceState(null, '', local ? path : '/inicio');
+    }
   }
 
   async login() {
     try {
+      sessionStorage.setItem('returnPath', location.pathname);
       await this.client.login({ redirectUri: location.origin + '/auth/callback' });
     } catch {
       this.failed.set(true);
@@ -37,11 +43,10 @@ export class Session {
   }
 
   async logout() {
-    this.signedIn.set(false);
     try {
       await this.client.logout({ redirectUri: location.origin + '/auth/callback' });
     } catch {
-      location.replace('/inicio');
+      this.failed.set(true);
     }
   }
 
