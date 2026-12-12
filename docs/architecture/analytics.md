@@ -1,0 +1,57 @@
+# Contrato de preparación de analítica
+
+KAN-9 define las medidas que podrá publicar analytics-service. La aplicación todavía no ofrece cálculos, gráficos ni endpoints de analítica.
+
+## Fuerza
+
+La unidad de comparación es el par formado por el nombre del ejercicio y la modalidad de carga. Hasta disponer de catálogo, comparar nombres tras recortar espacios exteriores, conservando acentos y mayúsculas. No inferir sinónimos, lateralidad ni el número de mancuernas.
+
+- Convertir libras a kilogramos multiplicando por 0,45359237. Calcular con decimales y redondear únicamente al presentar el resultado.
+- Para `TOTAL`, sumar repeticiones por carga en kg de cada serie. Es volumen de carga externa en kg·repetición. Para `PER_DUMBBELL` publicar el mismo cálculo por mancuerna en otra serie. No duplicar el peso ni mezclar modalidades.
+- Récord de carga registrada por ejercicio y modalidad: máximo peso observado. Conservar repeticiones, fecha e identificador de sesión. En empates gana el primer instante y después el UUID menor. Actualizar el récord solo al superar el anterior.
+- Publicar por separado el mejor levantamiento de una repetición. Para la estimación de 1RM por Epley usar `kg × (1 + repeticiones / 30)`. Como convención del producto solo entran series de 2 a 10 repeticiones con carga positiva y RPE informado de 9 a 10. Indicar que es una estimación y devolver el máximo elegible por período. Si no hay series elegibles, devolver nulo.
+- Progreso absoluto = valor actual menos anterior. Progreso relativo = diferencia dividida por el anterior y multiplicada por 100. Con base cero o desconocida omitir el porcentaje. Mostrar sesiones y series elegibles frente a las observadas.
+
+Caso de aceptación: 8 repeticiones con 30 kg totales y RPE 9 aportan 240 kg·repetición y una estimación de 38 kg. Una serie de 10 con 12 kg por mancuerna aporta 120 por mancuerna y queda fuera de ese total. Sin RPE sigue contando para el volumen.
+
+## Carrera y calendario
+
+Los datos futuros de carrera deben aportar distancia en metros, instante UTC y duración en segundos, distinguiendo tiempo transcurrido de tiempo en movimiento. El ritmo en segundos por km se calcula como `1000 × suma(segundos) / suma(metros)` sobre actividades con ambas medidas positivas del mismo tipo. La distancia acumulada admite actividades con distancia válida aunque falte la duración. Informar cuántas actividades entran en cada métrica. No imputar valores faltantes ni incluir dos veces una actividad importada.
+
+Ejemplo de referencia: 1 km en 300 s y 3 km en 1080 s producen 4 km y 345 s/km. Si solo se conoce la duración de la primera, el ritmo es 300 s/km con cobertura de una de dos actividades.
+
+Agrupar por semana ISO desde el lunes o mes natural en una zona IANA explícita. Usar intervalos cerrados al inicio y abiertos al final, convirtiendo cada límite local a UTC por separado. Asignar la actividad a su instante de inicio. Comparar períodos completos de igual granularidad y marcar períodos parciales. Un período sin cobertura devuelve nulo. Cero representa una observación confirmada.
+
+## Interfaz propuesta
+
+`GET /api/v1/analytics/summary?from=2026-11-30&to=2026-12-07&zone=Europe%2FMadrid&bucket=week` requiere Bearer. Fechas locales, intervalo de hasta 366 días, granularidad `week` o `month`. Rechazar zona, fechas o granularidad inválidas con 400. La identidad procede solo del token validado. Sin token válido devolver 401. El cliente ECharts recibe datos ordenados y representa huecos para los nulos. Los cálculos pertenecen al servicio.
+
+```json
+{
+  "zone": "Europe/Madrid",
+  "bucket": "week",
+  "periods": [{
+    "from": "2026-11-30",
+    "to": "2026-12-07",
+    "partial": false,
+    "sessions": 1,
+    "strength": [{
+      "exerciseName": "Press de banca",
+      "weightMode": "TOTAL",
+      "volumeKgReps": 240,
+      "estimatedOneRepMaxKg": 38,
+      "bestSingleKg": null,
+      "maxLoadKg": 30,
+      "eligibleSets": 1,
+      "observedSets": 1
+    }],
+    "running": null
+  }]
+}
+```
+
+## Datos y límites de confianza
+
+El [evento propuesto WorkoutRecorded v1](contracts.md) permitiría contar sesiones. Para estas métricas se necesitan hechos versionados adicionales con medidas de series o carrera, instante, sujeto opaco, identificador estable de actividad y revisión. Una corrección reemplaza la revisión anterior y un borrado retira su contribución. Deduplicar por identificador de evento e ignorar revisiones obsoletas. Conservar el mínimo necesario en la base de analytics, sin consultar tablas de training ni almacenar texto libre de entrada, credenciales o rutas GPS.
+
+Antes de publicar eventos, definir en otro ADR la entrega fiable, retención, correcciones, borrado y reconstrucción de proyecciones. Los cálculos completos y ECharts corresponden a una fase posterior.

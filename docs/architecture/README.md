@@ -1,6 +1,6 @@
 # Arquitectura objetivo
 
-Estado: propuesta v0.1, pendiente de aprobación. Describe límites y contratos previstos; no implica que las rutas, mensajería o lógica estén implementadas. Los contratos iniciales están en [contracts.md](contracts.md) y las decisiones en [ADR-0001](adr/0001-service-boundaries-and-data-ownership.md) y [ADR-0002](adr/0002-rest-and-domain-events.md).
+Los límites de los servicios y el uso de REST para el MVP están aprobados. El registro y el historial de fuerza ya se sirven por el gateway. La importación y la [analítica](analytics.md) son diseños futuros. Los contratos iniciales están en [contracts.md](contracts.md) y las decisiones en [ADR-0001](adr/0001-service-boundaries-and-data-ownership.md) y [ADR-0002](adr/0002-rest-and-domain-events.md).
 
 ## Servicios y fronteras
 
@@ -43,4 +43,4 @@ Una instancia local PostgreSQL puede alojar varias bases aisladas. Cada servicio
 
 Orden de implementación sugerido: (a) decisión de límites y contratos; (b) configuración aislada de PostgreSQL, credenciales y migraciones para cada dominio; (c) identidad/autorización y REST de registro/consulta en training; (d) integración que usa el contrato de training; (e) evento, publicación fiable, consumo idempotente y proyecciones de analytics. Kafka y los flujos que dependen de él no son prerrequisito para el MVP REST.
 
-Las decisiones de seguridad, persistencia y mensajería siguen propuestas hasta su aprobación y concreción. Ver [contratos REST y evento iniciales](contracts.md).
+La seguridad del MVP se describe en [ADR-0003](adr/0003-oidc-resource-security.md). La entrega de eventos queda pendiente. Ver [contratos REST y evento iniciales](contracts.md).
