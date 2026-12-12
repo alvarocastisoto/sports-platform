@@ -61,7 +61,7 @@
           <label class="panel date"
             >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
           /></label>
-          @for (exercise of exercises; track $index; let i = $index) {
+          @for (exercise of exercises; track exercise; let i = $index) {
             <article class="panel">
               <div class="row">
                 <h2>Ejercicio {{ i + 1 }}</h2>
@@ -77,11 +77,16 @@
                   name="name-{{ i }}"
                   placeholder="Ej. Press de banca"
                   [(ngModel)]="exercise.exerciseName"
+                  (ngModelChange)="exercise.exerciseId = null"
                   maxlength="200"
                   required
                   pattern=".*\S.*"
                 />
               </label>
+              <app-exercise-picker
+                [exerciseId]="exercise.exerciseId"
+                (selected)="exercise.exerciseName = $event.name; exercise.exerciseId = $event.exerciseId"
+              />
               @for (set of exercise.sets; track $index; let j = $index) {
                 <div class="row series">
                   <h3>Serie {{ j + 1 }}</h3>

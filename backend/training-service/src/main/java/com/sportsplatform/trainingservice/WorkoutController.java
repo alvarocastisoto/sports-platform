@@ -32,13 +32,14 @@ class WorkoutController {
 
     @PostMapping("/preview")
     @ApiResponse(responseCode = "200", description = "Vista previa sin guardar cambios", useReturnTypeSchema = true)
-    WorkoutPreview preview(@Valid @RequestBody PreviewTextRequest request) {
-        return previewParser.parse(request.text());
+    WorkoutPreview preview(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewTextRequest request) {
+        return service.resolvePreview(jwt.getSubject(), previewParser.parse(request.text()));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @ApiResponse(responseCode = "201", description = "Sesión registrada", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content)
     ResponseEntity<WorkoutDetail> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateWorkout request) {
         WorkoutDetail created = service.create(jwt.getSubject(), request);
         URI location = URI.create("/api/v1/workouts/" + created.workoutId());

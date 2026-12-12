@@ -19,7 +19,7 @@ import java.util.UUID;
 
 record CreateWorkout(@NotNull OffsetDateTime performedAt,
                      @NotEmpty @Size(max = 100) List<@NotNull @Valid ExerciseInput> exercises) { }
-record ExerciseInput(@NotBlank @Size(max = 200) String exerciseName,
+record ExerciseInput(UUID exerciseId, @NotBlank @Size(max = 200) String exerciseName,
                      @NotEmpty @Size(max = 100) List<@NotNull @Valid SetInput> sets) { }
 record SetInput(@NotNull @Positive Integer repetitions,
                 @NotNull @DecimalMin("0") @Digits(integer = 7, fraction = 3) BigDecimal weight,
@@ -31,7 +31,7 @@ enum WeightMode { TOTAL, PER_DUMBBELL }
 record WorkoutPage(List<WorkoutSummary> items, String nextCursor) { }
 record WorkoutSummary(UUID workoutId, OffsetDateTime performedAt) { }
 record WorkoutDetail(UUID workoutId, OffsetDateTime performedAt, List<ExerciseDetail> exercises) { }
-record ExerciseDetail(String exerciseName, List<SetDetail> sets) { }
+record ExerciseDetail(UUID exerciseId, String exerciseName, List<SetDetail> sets) { }
 record SetDetail(int repetitions, BigDecimal weight, WeightUnit weightUnit, WeightMode weightMode, BigDecimal rpe) { }
 record PreviewTextRequest(@NotNull @Size(max = 20000) String text) { }
 record WorkoutPreview(List<ExerciseInput> exercises, List<PreviewIssue> issues) { }

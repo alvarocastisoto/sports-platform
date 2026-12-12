@@ -3,6 +3,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createOutline, chevronDownOutline, addOutline } from 'ionicons/icons';
 import { IonContent, IonIcon } from '@ionic/angular';
+import { ExercisePicker } from './exercise-picker';
 import { Exercise, ExerciseSet, Preview, Workouts } from './workouts';
 
 function newSet(): ExerciseSet {
@@ -19,7 +20,7 @@ function localTime() {
 }
 
 @Component({
-  imports: [FormsModule, IonContent, IonIcon],
+  imports: [FormsModule, IonContent, IonIcon, ExercisePicker],
   styleUrl: './training.scss',
   templateUrl: './training.html',
 })

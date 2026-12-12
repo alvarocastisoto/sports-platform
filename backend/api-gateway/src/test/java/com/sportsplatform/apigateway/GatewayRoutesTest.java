@@ -28,6 +28,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayRoutesTest {
@@ -89,11 +90,32 @@ class GatewayRoutesTest {
         }
     }
 
+    @Test
+    void allowsCatalogWritesButKeepsOtherWorkoutRoutesReadAndCreateOnly() throws Exception {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            for (String method : List.of("PUT", "DELETE")) {
+                var catalogWrite = send(client,
+                        preflight(WEB_ORIGIN, "/api/v1/workouts/catalog/exercise-id", method));
+                assertEquals(200, catalogWrite.statusCode());
+                assertTrue(catalogWrite.headers().firstValue("Access-Control-Allow-Methods").orElseThrow()
+                        .contains(method));
+
+                var workoutWrite = send(client,
+                        preflight(WEB_ORIGIN, "/api/v1/workouts/existing-id", method));
+                assertEquals(403, workoutWrite.statusCode());
+            }
+        }
+    }
+
     private HttpRequest.Builder preflight(String origin) {
-        return request("/api/v1/workouts")
+        return preflight(origin, "/api/v1/workouts", "POST");
+    }
+
+    private HttpRequest.Builder preflight(String origin, String path, String method) {
+        return request(path)
                 .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
                 .header("Origin", origin)
-                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Method", method)
                 .header("Access-Control-Request-Headers", "Authorization, Content-Type");
     }
 
