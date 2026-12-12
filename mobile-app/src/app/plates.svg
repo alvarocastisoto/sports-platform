@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 500" fill="none">
+  <defs>
+    <linearGradient id="edge" x2="0.2" y2="1">
+      <stop stop-color="#b2bbb7"/><stop offset=".18" stop-color="#454d50"/>
+      <stop offset=".38" stop-color="#161b1d"/><stop offset=".7" stop-color="#080b0c"/>
+      <stop offset=".88" stop-color="#31383b"/><stop offset="1" stop-color="#060809"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".8" y2="1">
+      <stop stop-color="#616b6c"/><stop offset=".45" stop-color="#272d30"/><stop offset="1" stop-color="#101416"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".8" y2="1">
+      <stop stop-color="#e2ece7"/><stop offset=".35" stop-color="#777e7a"/>
+      <stop offset=".5" stop-color="#363b3e"/><stop offset=".8" stop-color="#eef4ea"/><stop offset="1" stop-color="#717980"/>
+    </linearGradient>
+    <linearGradient id="lime" x2="0" y2="1">
+      <stop stop-color="#efffc0"/><stop offset=".35" stop-color="#c5f65a"/><stop offset=".8" stop-color="#69901e"/><stop offset="1" stop-color="#374a0f"/>
+    </linearGradient>
+    <g id="disc">
+      <path d="M0 -210h-44a210 210 0 0 0 0 420H0Z" fill="url(#edge)" stroke="#596264"/>
+      <circle r="210" fill="url(#face)" stroke="url(#steel)" stroke-width="2"/>
+      <circle r="197" stroke="#181d20" stroke-width="16"/>
+      <circle r="199" stroke="url(#lime)" stroke-width="9"/>
+      <circle r="174" stroke="#929e9d" stroke-width="10" stroke-dasharray="2.53 8.86"/>
+      <circle r="153" fill="#121619" stroke="#60686a" stroke-width="3"/>
+      <circle r="144" fill="url(#face)" stroke="#080b0c" stroke-width="5"/>
+      <circle r="107" stroke="#101517" stroke-width="33" stroke-dasharray="103 121" stroke-linecap="round"/>
+      <circle r="107" stroke="url(#edge)" stroke-width="25" stroke-dasharray="103 121" stroke-linecap="round"/>
+      <path d="M-65 -74l22 -18m-8 29 22 -18m-8 29 22 -18" stroke="#c5f65a" stroke-width="9" transform="rotate(22) translate(0 -23)"/>
+      <circle r="70" fill="url(#face)" stroke="#121619" stroke-width="4"/>
+      <circle r="49" fill="#07090a" stroke="url(#steel)" stroke-width="14"/>
+      <path d="M-22 -35A42 42 0 0 1 -22 35A31 41 0 0 0 -22 -35" fill="url(#edge)"/>
+    </g>
+  </defs>
+  <g transform="translate(330 218) rotate(-23) skewX(-5) scale(.79 1)">
+    <use href="#disc" x="-161"/>
+    <use href="#disc" x="-81"/>
+    <use href="#disc"/>
+  </g>
+</svg>

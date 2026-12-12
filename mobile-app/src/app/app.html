@@ -1,36 +1,46 @@
 <ion-app>
-  <div class="shell">
-    <header class="topbar">
-      <a routerLink="/inicio" class="brand">Sports Platform</a>
+  <div class="shell" [class.guest]="!session.signedIn()">
+    <header>
+      <div class="bar row">
+        <span class="brand"><i aria-hidden="true"></i>Sports Platform</span>
+        @if (session.signedIn()) {
+          <button class="link" (click)="session.logout()">
+            Cerrar sesión <ion-icon [icon]="logoutIcon" aria-hidden="true" />
+          </button>
+        }
+      </div>
+      @if (session.signedIn() && session.failed()) {
+        <p role="alert" class="logout-error">No se pudo cerrar la sesión.</p>
+      }
+    </header>
+    @if (session.signedIn()) {
       <nav aria-label="Navegación principal">
         @for (section of sections; track section.path) {
           <a [routerLink]="section.path" routerLinkActive="active" ariaCurrentWhenActive="page">
-            {{ section.label }}
+            <ion-icon [icon]="section.icon" aria-hidden="true" />{{ section.label }}
           </a>
         }
       </nav>
-      @if (session.signedIn()) {
-        <button class="quiet" (click)="session.logout()">Cerrar sesión</button>
-        @if (session.failed()) {
-          <p role="alert">No se pudo cerrar la sesión.</p>
-        }
-      }
-    </header>
+    }
     <main>
       @if (session.signedIn()) {
         <ion-router-outlet />
       } @else {
         <section class="page welcome">
-          <p class="eyebrow">DIARIO DE FUERZA</p>
-          <h1>Tu entrenamiento,<br />serie a serie.</h1>
-          <p>
-            Registra ejercicios, cargas y repeticiones. Consulta tus sesiones desde cualquier
-            dispositivo.
-          </p>
-          @if (session.failed()) {
-            <p role="alert">No se pudo iniciar la sesión. Vuelve a intentarlo.</p>
-          }
-          <button (click)="session.login()">Iniciar sesión</button>
+          <div>
+            <p class="eyebrow">Diario de fuerza</p>
+            <h1>Tu entrenamiento,<br /><em>serie a serie.</em></h1>
+            <p>
+              Registra ejercicios, cargas y repeticiones. Vuelve a cada sesión desde cualquier
+              dispositivo.
+            </p>
+            @if (session.failed()) {
+              <p role="alert">No se pudo iniciar la sesión. Vuelve a intentarlo.</p>
+            }
+            <button (click)="session.login()">
+              Iniciar sesión <ion-icon [icon]="arrow" aria-hidden="true" />
+            </button>
+          </div>
         </section>
       }
     </main>

@@ -87,3 +87,47 @@ test('vista previa editable y confirmación de texto', async ({ page }) => {
   await expect(page.getByText(/Serie 2 · 6 × 42.5 kg en total/)).toBeVisible();
   expect(writes).toBe(1);
 });
+
+test('navegación táctil y borrador mixto sin pérdida de datos', async ({ browser }) => {
+  test.setTimeout(60000);
+  const page = await browser.newPage({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: 'dark',
+    locale: 'es-ES',
+  });
+  try {
+    await login(page, 'athlete-two');
+    const nav = page.getByRole('navigation');
+    for (const section of ['Inicio', 'Historial', 'Progreso', 'Entrenar']) {
+      const link = nav.getByRole('link', { name: section, exact: true });
+      await link.tap();
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expect(link).toBeInViewport({ ratio: 1 });
+    }
+    await page.getByLabel('Nombre del ejercicio').fill('Remo');
+    await page.getByLabel('Unidad').selectOption('lb');
+    await page.getByLabel('Carga').selectOption('PER_DUMBBELL');
+    await page.getByText('Introducir por texto').tap();
+    const text = page.getByLabel('Texto del entrenamiento');
+    await text.fill('Sentadilla: 2x8 @ 42 kg');
+    const preview = page.getByRole('button', { name: 'Preparar vista previa' });
+    await preview.tap();
+    await expect(page.getByRole('alert')).toContainText('Línea 1');
+    await expect(text).toHaveValue('Sentadilla: 2x8 @ 42 kg');
+    await text.fill('Sentadilla: 2x8 @ 42 kg total');
+    await preview.tap();
+    await expect(page.getByLabel('Peso')).toHaveCount(3);
+    await expect(page.getByLabel('Nombre del ejercicio').first()).toHaveValue('Remo');
+    await expect(page.getByLabel('Unidad').first()).toHaveValue('lb');
+    await expect(page.getByLabel('Carga').first()).toHaveValue('PER_DUMBBELL');
+    const form = page.locator('form').filter({ has: page.getByLabel('Peso') });
+    for (const width of [360, 430, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  } finally {
+    await page.close();
+  }
+});
