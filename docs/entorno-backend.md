@@ -126,27 +126,26 @@ En **Settings > Plugins > Installed**, comprobar Java, Maven, JUnit, YAML y Prop
 
 Usaremos los componentes oficiales que necesitemos. Lombok y procesadores de anotaciones se configurarán solo si se decide incluirlos en el proyecto.
 
-## 6. Docker y siguientes incrementos
+## 6. Verificación de Docker y Compose
 
-Docker ya está iniciado y comprobado con un contenedor sencillo. En Docker Desktop, revisar **Use the WSL 2 based engine** y mantener el contexto Linux. La integración adicional con Ubuntu solo será necesaria si se ejecutan comandos dentro de Ubuntu; por ahora utilizamos PowerShell de Windows.
+Desde la raíz, comprueba que `docker version` muestra tanto el cliente como el servidor y que `docker compose version` devuelve Compose v2 o una versión posterior compatible. El contexto debe usar un motor Linux.
 
-Después de actualizar Docker, repetir:
+Copia `.env.example` a `.env` y configura allí las credenciales locales. Git ignora `.env`. Los puertos `POSTGRES_PORT` y `KEYCLOAK_PORT` permiten evitar colisiones. El volumen nombrado `postgres_data` conserva la base de Keycloak y los demás datos de esa instancia. Consulta el [arranque reproducible de Compose](../README.md#postgresql-y-keycloak-locales).
 
-```powershell
+```bash
 docker version
 docker info --format '{{.OSType}}'
 docker compose version
-docker run --rm hello-world
+docker compose config --quiet
+docker compose up -d --wait --wait-timeout 180
+docker compose ps
+docker compose exec -T postgres psql -U postgres -Atc 'SELECT 1'
+curl -fsS "http://$(docker compose port keycloak 8080)/realms/master/.well-known/openid-configuration" > /dev/null
+docker compose down
 ```
 
-Esperado: información de Client y Server, `linux`, versión de Compose y mensaje de prueba correcto.
+En Cloud Linux se verificaron Docker Engine 29.9.2 y Compose 2.40.3. PostgreSQL 18.7 y Keycloak 26.8.2 alcanzaron estado `healthy`. La consulta devolvió `1` y el documento de descubrimiento OIDC de Keycloak respondió HTTP 200.
 
-El avance se hará por estos puntos de verificación:
+Antes del primer arranque en Linux comprueba que el contenedor puede leer docker/postgres/init-keycloak.sh. El inicializador solo se ejecuta en un directorio de datos vacío. Si ya falló, conserva el volumen, revisa los roles y bases existentes y utiliza un proyecto Compose nuevo con otros puertos para validar la instalación limpia.
 
-1. **Base del equipo**: SDK 25 seleccionado en IntelliJ, parche del JDK actualizado, terminal y Maven coherentes, Docker actualizado y prueba repetida.
-2. **Proyecto mínimo**: una sola aplicación Spring Boot, Maven Wrapper fijado y prueba de arranque del contexto; sin funcionalidades de negocio. Resultado requerido: `clean verify` correcto.
-3. **PostgreSQL y Liquibase**: Compose con PostgreSQL, conexión SQL, primera migración y repetición sin aplicar cambios duplicados. Prueba con PostgreSQL real mediante Testcontainers.
-4. **Keycloak**: añadir su contenedor y persistencia propia; verificar documento OIDC y validación de un token con Spring Security.
-5. **Kafka**: añadir un nodo local KRaft; verificar creación de un tema, producción y consumo. Después, prueba integrada.
-
-Cada incorporación tendrá su comprobación antes de pasar a la siguiente. No se ha validado aún ninguna de las integraciones de los puntos 2 a 5.
+[Docker Engine](https://docs.docker.com/reference/cli/docker/version/) · [Docker Compose](https://docs.docker.com/reference/cli/docker/compose/up/) · [Bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
