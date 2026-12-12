@@ -10,6 +10,8 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -21,6 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
         }
 )
 class TrainingServiceApplicationTest {
+
+    @MockitoBean
+    private WorkoutService workoutService;
+
+    @MockitoBean
+    private JdbcClient jdbcClient;
 
     @LocalServerPort
     private int port;
