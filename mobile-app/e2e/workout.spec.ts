@@ -60,3 +60,30 @@ test('registro persistente e historial privado', async ({ browser, page }) => {
     await other.close();
   }
 });
+
+test('vista previa editable y confirmación de texto', async ({ page }) => {
+  test.setTimeout(60000);
+  await login(page, 'athlete-one');
+  await page.getByRole('link', { name: 'Entrenar', exact: true }).click();
+  await page.getByText('Introducir por texto').click();
+  const text = page.getByLabel('Texto del entrenamiento');
+  const preview = page.getByRole('button', { name: 'Preparar vista previa' });
+  let writes = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/v1/workouts')) writes++;
+  });
+  await text.fill('Sentadilla: 2x8 @ 42 kg');
+  await preview.click();
+  await expect(page.getByRole('alert')).toContainText('Línea 1');
+  await expect(page.getByRole('button', { name: 'Guardar entrenamiento' })).toBeDisabled();
+  await text.fill('Sentadilla: 2x8 @ 42,5 kg total RPE 8');
+  await preview.click();
+  await expect(page.getByText(/Vista previa editable/)).toBeVisible();
+  await expect(page.getByLabel('Peso')).toHaveCount(2);
+  await expect(page.getByLabel('Peso').first()).toHaveValue('42.5');
+  await page.getByLabel('Repeticiones').last().fill('6');
+  expect(writes).toBe(0);
+  await page.getByRole('button', { name: 'Confirmar y guardar' }).click();
+  await expect(page.getByText(/Serie 2 · 6 × 42.5 kg en total/)).toBeVisible();
+  expect(writes).toBe(1);
+});

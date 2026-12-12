@@ -26,3 +26,14 @@ Desde `mobile-app`, después del build, ejecuta `npx cap add android` o `npx cap
 - [Requisitos de Angular](https://angular.dev/reference/versions)
 - [Compatibilidad de Ionic Angular](https://ionicframework.com/docs/angular/overview)
 - [Entorno de Capacitor](https://capacitorjs.com/docs/getting-started/environment-setup)
+
+## Registro por texto
+
+En **Entrenar**, abre **Introducir por texto**. Escribe una línea por ejercicio, por ejemplo:
+
+```text
+Press de banca: 3x8 @ 42,5 kg total RPE 8
+Remo 2x10 15 lb por mancuerna
+```
+
+La primera cifra indica series y la segunda, repeticiones. Especifica siempre la unidad y si es carga total o por mancuerna. Si hay una línea ambigua, el formulario conserva los ejercicios manuales y muestra el número de línea para corregirlo. **Preparar vista previa** añade las series al formulario sin guardar. Revisa la fecha local, modifica las series y pulsa **Confirmar y guardar** para registrar la sesión.

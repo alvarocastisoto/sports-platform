@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import java.math.BigDecimal;
@@ -32,6 +33,9 @@ record WorkoutSummary(UUID workoutId, OffsetDateTime performedAt) { }
 record WorkoutDetail(UUID workoutId, OffsetDateTime performedAt, List<ExerciseDetail> exercises) { }
 record ExerciseDetail(String exerciseName, List<SetDetail> sets) { }
 record SetDetail(int repetitions, BigDecimal weight, WeightUnit weightUnit, WeightMode weightMode, BigDecimal rpe) { }
+record PreviewTextRequest(@NotNull @Size(max = 20000) String text) { }
+record WorkoutPreview(List<ExerciseInput> exercises, List<PreviewIssue> issues) { }
+record PreviewIssue(int line, String message) { }
 
 
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")

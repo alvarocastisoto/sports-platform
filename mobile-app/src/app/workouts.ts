@@ -14,6 +14,11 @@ export interface Exercise {
   sets: ExerciseSet[];
 }
 
+export interface Preview {
+  exercises: Exercise[];
+  issues: { line: number; message: string }[];
+}
+
 export interface Summary {
   workoutId: string;
   performedAt: string;
@@ -35,6 +40,10 @@ export class Workouts {
 
   create(performedAt: string, exercises: Exercise[]) {
     return this.request<Workout>('', JSON.stringify({ performedAt, exercises }));
+  }
+
+  preview(text: string) {
+    return this.request<Preview>('/preview', JSON.stringify({ text }));
   }
 
   list(cursor?: string) {
