@@ -6,7 +6,7 @@ Revisión: 15 de noviembre de 2026, Europe/Madrid.
 
 ## Alcance y estado
 
-Primer incremento: inventario, compatibilidades, carpeta del proyecto y comprobación de herramientas. El entorno completo todavía no está validado. La configuración del SDK del proyecto en IntelliJ y las actualizaciones indicadas siguen pendientes. No hay aplicación, pom.xml, Maven Wrapper ni servicios de infraestructura creados.
+El inventario y la matriz inicial recogen el diagnóstico histórico previo al monorepositorio. Para la configuración vigente sigue las secciones de IntelliJ y Maven.
 
 Ruta del proyecto: `C:\Users\varov\Documents\sports-platform`.
 
@@ -34,10 +34,10 @@ Esta es una propuesta documentada para los siguientes incrementos. Las versiones
 
 | Componente | Base elegida / estado |
 | --- | --- |
-| Java | Eclipse Temurin **25 LTS**. Actualizar de 25.0.4.1 a **25.0.5+8**, parche estable publicado y verificado. |
+| Java | Eclipse Temurin **25 LTS**. Actualizado de 25.0.4.1 a **25.0.5+8**, parche estable publicado y verificado. |
 | Spring Boot | **4.1.2**, estable. Admite Java 25. |
 | Spring Cloud | **2025.1.4**. La línea 2025.1 admite Boot 4.1 desde 2025.1.2. Añadir el BOM cuando incorporemos un componente Cloud. |
-| Maven | Propuesta para el futuro Wrapper: **3.10.1**, estable actual. El **3.9.16** instalado sigue mantenido y ha servido para el diagnóstico. |
+| Maven | Versión fijada en el Wrapper: **3.10.1**, estable actual. El **3.9.16** instalado sigue mantenido y ha servido para el diagnóstico. |
 | PostgreSQL | **18.7**, estable. PostgreSQL 18 también aparece entre las versiones soportadas por Keycloak. |
 | Keycloak | **26.8.2**, en su contenedor oficial. Integrar mediante OAuth2/OIDC de Spring Security. |
 | Kafka | Propuesta inicial: **4.2.2**, alineada con `kafka-clients` de Boot 4.1.2. Kafka **4.4.0** es una versión más reciente; la alineación inicial es una decisión conservadora, no una declaración de incompatibilidad. |
