@@ -19,7 +19,13 @@ class WorkoutProblemHandler {
         ProblemDetail problem = ProblemDetail.forStatus(status);
         problem.setType(URI.create("about:blank"));
         problem.setTitle(status.getReasonPhrase());
-        problem.setProperty("code", status == HttpStatus.NOT_FOUND ? "WORKOUT_NOT_FOUND" : "INVALID_REQUEST");
+        String code = switch (status) {
+            case NOT_FOUND -> exception instanceof ResponseStatusException response
+                    && "EXERCISE_NOT_FOUND".equals(response.getReason()) ? "EXERCISE_NOT_FOUND" : "WORKOUT_NOT_FOUND";
+            case CONFLICT -> "DUPLICATE_EXERCISE";
+            default -> "INVALID_REQUEST";
+        };
+        problem.setProperty("code", code);
         return problem;
     }
 }

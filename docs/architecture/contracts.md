@@ -8,7 +8,31 @@ Las operaciones requieren `Authorization: Bearer <JWT>` emitido por el proveedor
 
 Errores con `application/problem+json` (RFC 9457): `type`, `title`, `status`, `detail`, `instance` y `code` estable. No incluir tokens, secretos, SQL ni datos privados ajenos. Códigos HTTP previstos: `400` entrada inválida/paginación incorrecta, `401` token ausente o inválido, `403` operación no permitida, `404` recurso inexistente o no visible para ese sujeto, `409` conflicto de duplicado/invariante y `500` fallo inesperado con detalle genérico.
 
+## Catálogo privado de ejercicios (training-service)
+
+Cada sujeto dispone de un catálogo independiente en `/api/v1/workouts/catalog`. La aplicación Ionic permite buscar, seleccionar una variante o crearla de forma explícita desde cada fila del entrenamiento. El texto libre sigue siendo válido.
+
+| Operación | Resultado |
+| --- | --- |
+| `GET ?q=triceps` | `200` y lista de hasta 50 ejercicios activos propios, ordenada por nombre, variante y equipo. Búsqueda parcial literal por esos campos o alias. Sin filtro muestra los primeros 50. |
+| `POST` | `201`, cabecera `Location` y ejercicio con su nuevo UUID `exerciseId`. |
+| `GET /{exerciseId}` | `200` y ejercicio activo propio. |
+| `PUT /{exerciseId}` | Sustituye los campos y alias conservando el UUID. Devuelve `200` y el ejercicio. |
+| `DELETE /{exerciseId}` | `204` y baja lógica. Conserva los vínculos históricos. |
+
+Ejemplo de alta o sustitución:
+
+```json
+{"name":"Press francés","variant":"Sentado","equipment":"Barra","aliases":["Tríceps"]}
+```
+
+El nombre es obligatorio. Nombre, consulta y cada alias admiten hasta 200 caracteres. Variante y equipo admiten hasta 100 caracteres y por defecto son cadenas vacías. Se permiten hasta 30 alias explícitos (por defecto ninguno). Un alias vacío, repetido o equivalente al nombre del mismo ejercicio devuelve `400`. Otro ejercicio puede compartir el alias. Repetir la combinación activa de nombre, variante y equipo del mismo sujeto devuelve `409 DUPLICATE_EXERCISE`. Un UUID ajeno, retirado o inexistente devuelve `404 EXERCISE_NOT_FOUND`.
+
+Para comparar se descompone Unicode en NFD, se eliminan las marcas, se pasa a minúsculas con `Locale.ROOT`, se compactan espacios Unicode y se recortan los extremos. Se conservan los signos de puntuación. Por ejemplo, «TRÍCEPS» y «triceps» coinciden.
+
 ## Sesiones de entrenamiento (training-service)
+
+La vista previa y el registro manual resuelven `exerciseName` con las mismas reglas. Una coincidencia exacta normalizada con el nombre o un alias de un solo ejercicio activo propio aporta su `exerciseId`. Si hay varias variantes coincidentes o ninguna coincidencia, el ID queda nulo y se conserva el texto sin crear entradas. El cliente puede elegir una variante enviando su UUID junto al nombre o alias correspondiente. Una discrepancia devuelve `400`. El detalle conserva el nombre registrado aunque cambie el catálogo. Las sesiones anteriores a la migración conservan sus nombres y series con ID nulo.
 
 ### `POST /api/v1/workouts/preview`
 

@@ -41,6 +41,96 @@ class WorkoutApiIntegrationTest {
         registry.add("TRAINING_DB_PASSWORD", POSTGRES::getPassword);
     }
 
+    private static final String CATALOG = "/api/v1/workouts/catalog";
+    private static final String PRESS = """
+            {"name":"Press francés","variant":"Sentado","equipment":"Barra","aliases":["Tríceps"]}
+            """;
+
+    @Test
+    void managesPrivateCatalogAndRejectsNormalizedDuplicates() throws Exception {
+        var owner = jwt().jwt(token -> token.subject("catalog-a"));
+        var other = jwt().jwt(token -> token.subject("catalog-b"));
+        mvc.perform(get(CATALOG)).andExpect(status().isUnauthorized());
+        mvc.perform(post(CATALOG).contentType("application/json").content(PRESS)).andExpect(status().isUnauthorized());
+        String location = mvc.perform(post(CATALOG).with(owner).contentType("application/json").content(PRESS))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.exerciseId").isNotEmpty())
+                .andReturn().getResponse().getHeader("Location");
+        mvc.perform(get(location).with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.aliases[0]").value("Tríceps"));
+        for (String term : List.of("FRANCES", "trice", "TRI\u0301CEPS", "bárra", "sentado")) {
+            mvc.perform(get(CATALOG).param("q", term).with(owner)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Press francés"));
+        }
+        mvc.perform(post(CATALOG).with(owner).contentType("application/json").content("""
+                        {"name":" PRESS  frances ","variant":"sentádo","equipment":"barra"}
+                        """)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DUPLICATE_EXERCISE"));
+        mvc.perform(post(CATALOG).with(owner).contentType("application/json")
+                        .content("{\"name\":\"Remo\",\"aliases\":[\"Espalda\",\"espálda\"]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG).with(other)).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(location).with(other)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("EXERCISE_NOT_FOUND"));
+        mvc.perform(put(location).with(other).contentType("application/json").content(PRESS))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(location).with(other)).andExpect(status().isNotFound());
+        mvc.perform(post(CATALOG).with(other).contentType("application/json").content(PRESS))
+                .andExpect(status().isCreated());
+        mvc.perform(put(location).with(owner).contentType("application/json")
+                        .content("{\"name\":\"Extensión\",\"aliases\":[\"Polea\"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.aliases[0]").value("Polea"));
+        mvc.perform(get(CATALOG).param("q", "triceps").with(owner)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(delete(location).with(owner)).andExpect(status().isNoContent());
+        mvc.perform(get(location).with(owner)).andExpect(status().isNotFound());
+        mvc.perform(get(CATALOG).with(other)).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void resolvesOnlyUnambiguousNamesAndKeepsHistoricalLinksAfterRetirement() throws Exception {
+        var owner = jwt().jwt(token -> token.subject("workout-catalog-owner"));
+        var other = jwt().jwt(token -> token.subject("workout-catalog-other"));
+        String location = mvc.perform(post(CATALOG).with(owner).contentType("application/json").content(PRESS))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String id = location.substring(CATALOG.length() + 1);
+        String preview = "{\"text\":\"Triceps: 1x8 @ 10 kg total\"}";
+        String request = """
+                {"performedAt":"2026-12-08T10:15:00Z","exercises":[{"exerciseName":"Triceps",
+                 "sets":[{"repetitions":8,"weight":10,"weightUnit":"kg","weightMode":"TOTAL"}]}]}
+                """;
+        String selected = request.replace("\"exerciseName\"", "\"exerciseId\":\"" + id + "\",\"exerciseName\"");
+        mvc.perform(post("/api/v1/workouts/preview").with(owner).contentType("application/json").content(preview))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].exerciseId").value(id))
+                .andExpect(jsonPath("$.exercises[0].exerciseName").value("Triceps"));
+        mvc.perform(post("/api/v1/workouts/preview").with(other).contentType("application/json").content(preview))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].exerciseId").doesNotExist());
+        mvc.perform(post("/api/v1/workouts").with(owner).contentType("application/json").content(request))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.exercises[0].exerciseId").value(id));
+        mvc.perform(post("/api/v1/workouts").with(other).contentType("application/json").content(selected))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/workouts").with(owner).contentType("application/json")
+                        .content(selected.replace("Triceps", "Remo"))).andExpect(status().isBadRequest());
+        mvc.perform(post(CATALOG).with(owner).contentType("application/json").content(PRESS.replace("Sentado", "De pie")))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/v1/workouts/preview").with(owner).contentType("application/json").content(preview))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].exerciseId").doesNotExist());
+        for (String name : List.of("Triceps", "Press francés", "Propio", "Propio")) {
+            mvc.perform(post("/api/v1/workouts").with(owner).contentType("application/json")
+                            .content(request.replace("Triceps", name))).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.exercises[0].exerciseName").value(name))
+                    .andExpect(jsonPath("$.exercises[0].exerciseId").doesNotExist());
+        }
+        mvc.perform(get(CATALOG).with(owner)).andExpect(jsonPath("$.length()").value(2));
+        String workout = mvc.perform(post("/api/v1/workouts").with(owner).contentType("application/json").content(selected))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        mvc.perform(put(location).with(owner).contentType("application/json").content("{\"name\":\"Otro\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exerciseId").value(id));
+        mvc.perform(delete(location).with(owner)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/workouts").with(owner).contentType("application/json").content(selected))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(workout).with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercises[0].exerciseName").value("Triceps"))
+                .andExpect(jsonPath("$.exercises[0].exerciseId").value(id));
+    }
+
     @Test
     void createsReadsPagesAndIsolatesWorkouts() throws Exception {
         String request = """
@@ -92,7 +182,7 @@ class WorkoutApiIntegrationTest {
 
         SetInput invalidSet = new SetInput(3, new BigDecimal("1.2345"), WeightUnit.kg, WeightMode.TOTAL, null);
         CreateWorkout invalidWorkout = new CreateWorkout(OffsetDateTime.parse("2026-12-08T10:15:00Z"),
-                List.of(new ExerciseInput("Squat", List.of(invalidSet))));
+                List.of(new ExerciseInput(null, "Squat", List.of(invalidSet))));
         assertThrows(ResponseStatusException.class, () -> workoutService.create("owner-d", invalidWorkout));
         mvc.perform(get("/api/v1/workouts").with(jwt().jwt(token -> token.subject("owner-d"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
@@ -100,16 +190,29 @@ class WorkoutApiIntegrationTest {
 
     @Test
     void publishesBearerSecurityAndWorkoutContractsInOpenApi() throws Exception {
-        mvc.perform(get("/v3/api-docs").with(jwt().jwt(token -> token.subject("openapi-reader"))))
+        var api = mvc.perform(get("/v3/api-docs").with(jwt().jwt(token -> token.subject("openapi-reader"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.paths['/api/v1/workouts/catalog'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts/catalog/{exerciseId}'].delete.responses['204']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].post.responses['401']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get.responses['404']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get").exists());
+
+        for (String response : List.of(
+                "['/api/v1/workouts'].post.responses['404']",
+                "['/api/v1/workouts/catalog'].post.responses['409']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].get.responses['404']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].put.responses['404']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].put.responses['409']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].delete.responses['404']")) {
+            api.andExpect(jsonPath("$.paths" + response + ".content['application/problem+json'].schema['$ref']")
+                    .value("#/components/schemas/ProblemDetail"));
+        }
 
     }
 

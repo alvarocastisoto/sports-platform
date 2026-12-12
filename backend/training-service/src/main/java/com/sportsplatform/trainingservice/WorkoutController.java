@@ -2,6 +2,7 @@ package com.sportsplatform.trainingservice;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -20,7 +21,7 @@ import java.util.UUID;
 @SecurityRequirement(name = "bearerAuth")
 @ApiResponse(responseCode = "401", description = "Se requiere un access token válido", content = @Content)
 @ApiResponse(responseCode = "400", description = "Entrada inválida", content = @Content(
-        mediaType = "application/problem+json", schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
+        mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
 class WorkoutController {
     private final WorkoutService service;
     private final WorkoutPreviewParser previewParser;
@@ -32,13 +33,15 @@ class WorkoutController {
 
     @PostMapping("/preview")
     @ApiResponse(responseCode = "200", description = "Vista previa sin guardar cambios", useReturnTypeSchema = true)
-    WorkoutPreview preview(@Valid @RequestBody PreviewTextRequest request) {
-        return previewParser.parse(request.text());
+    WorkoutPreview preview(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewTextRequest request) {
+        return service.resolvePreview(jwt.getSubject(), previewParser.parse(request.text()));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @ApiResponse(responseCode = "201", description = "Sesión registrada", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     ResponseEntity<WorkoutDetail> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateWorkout request) {
         WorkoutDetail created = service.create(jwt.getSubject(), request);
         URI location = URI.create("/api/v1/workouts/" + created.workoutId());
@@ -59,7 +62,7 @@ class WorkoutController {
     @GetMapping("/{workoutId}")
     @ApiResponse(responseCode = "200", description = "Detalle de la sesión propia", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "404", description = "Sesión inexistente o ajena", content = @Content(
-            mediaType = "application/problem+json", schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     WorkoutDetail get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID workoutId) {
         return service.get(jwt.getSubject(), workoutId);
     }

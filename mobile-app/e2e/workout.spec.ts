@@ -131,3 +131,32 @@ test('navegación táctil y borrador mixto sin pérdida de datos', async ({ brow
     await page.close();
   }
 });
+
+test('alta, búsqueda por alias y selección privada de una variante', async ({ page }) => {
+  await login(page, 'athlete-one');
+  await page.getByRole('link', { name: 'Entrenar', exact: true }).click();
+  await page.getByText('Buscar en mi catálogo').click();
+  await page.getByText('Añadir al catálogo').click();
+  await page.getByLabel('Nombre del catálogo').fill('Press francés');
+  await page.getByLabel('Variante', { exact: true }).fill('Sentado');
+  await page.getByLabel('Equipamiento').fill('Barra');
+  await page.getByLabel('Alias separados por comas').fill('Tríceps');
+  const added = page.waitForResponse(
+    (r) => r.url().endsWith('/api/v1/workouts/catalog') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Añadir y seleccionar' }).click();
+  const entry = await (await added).json();
+  await expect(page.getByLabel('Nombre del ejercicio')).toHaveValue('Press francés');
+  await page.getByLabel('Nombre del ejercicio').fill('Libre');
+  await page.getByText('Buscar en mi catálogo').click();
+  await page.getByRole('searchbox').fill('triceps');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.getByRole('button', { name: /Press francés.*Sentado.*Barra/ }).click();
+  await page.getByLabel('Repeticiones').fill('8');
+  await page.getByLabel('Peso').fill('10');
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith('/api/v1/workouts') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Guardar entrenamiento' }).click();
+  expect((await (await saved).json()).exercises[0].exerciseId).toBe(entry.exerciseId);
+});

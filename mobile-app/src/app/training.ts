@@ -1,8 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChildren } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createOutline, chevronDownOutline, addOutline } from 'ionicons/icons';
 import { IonContent, IonIcon } from '@ionic/angular';
+import { ExercisePicker } from './exercise-picker';
 import { Exercise, ExerciseSet, Preview, Workouts } from './workouts';
 
 function newSet(): ExerciseSet {
@@ -19,7 +20,7 @@ function localTime() {
 }
 
 @Component({
-  imports: [FormsModule, IonContent, IonIcon],
+  imports: [FormsModule, IonContent, IonIcon, ExercisePicker],
   styleUrl: './training.scss',
   templateUrl: './training.html',
 })
@@ -35,11 +36,15 @@ export class Training {
   protected readonly failed = signal(false);
   protected text = '';
   protected readonly parsing = signal(false);
+  private readonly pickers = viewChildren(ExercisePicker);
+  protected readonly busy = computed(
+    () => this.saving() || this.parsing() || this.pickers().some((picker) => picker.adding()),
+  );
   protected readonly issues = signal<Preview['issues']>([]);
   protected readonly reviewing = signal(false);
 
   protected async preview() {
-    if (this.parsing() || this.saving() || !this.text.trim()) return;
+    if (this.busy() || !this.text.trim()) return;
     this.parsing.set(true);
     this.issues.set([]);
     try {
@@ -87,7 +92,7 @@ export class Training {
   }
 
   protected async save(form: NgForm) {
-    if (this.saving() || this.parsing() || this.text.trim() || form.invalid || !this.date) return;
+    if (this.busy() || this.text.trim() || form.invalid || !this.date) return;
     this.saving.set(true);
     this.failed.set(false);
     try {

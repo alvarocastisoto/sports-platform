@@ -55,6 +55,12 @@ class GatewaySecurityConfiguration {
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setExposedHeaders(List.of("Location"));
         var source = new UrlBasedCorsConfigurationSource();
+        var catalogCors = new CorsConfiguration();
+        catalogCors.setAllowedOrigins(cors.getAllowedOrigins());
+        catalogCors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
+        catalogCors.setAllowedHeaders(cors.getAllowedHeaders());
+        catalogCors.setExposedHeaders(cors.getExposedHeaders());
+        source.registerCorsConfiguration("/api/v1/workouts/catalog/**", catalogCors);
         source.registerCorsConfiguration("/api/v1/**", cors);
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)

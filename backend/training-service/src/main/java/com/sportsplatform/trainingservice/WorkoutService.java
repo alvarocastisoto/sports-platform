@@ -22,8 +22,20 @@ class WorkoutService {
 
     private final JdbcClient jdbc;
 
-    WorkoutService(JdbcClient jdbc) {
+    private final ExerciseCatalog catalog;
+
+    WorkoutService(JdbcClient jdbc, ExerciseCatalog catalog) {
         this.jdbc = jdbc;
+        this.catalog = catalog;
+    }
+
+    @Transactional(readOnly = true)
+    WorkoutPreview resolvePreview(String owner, WorkoutPreview preview) {
+        List<ExerciseInput> resolved = preview.exercises().stream()
+                .map(exercise -> new ExerciseInput(catalog.resolve(owner, exercise),
+                        exercise.exerciseName(), exercise.sets()))
+                .toList();
+        return new WorkoutPreview(resolved, preview.issues());
     }
 
     @Transactional
@@ -37,7 +49,7 @@ class WorkoutService {
 
         for (int exercisePosition = 0; exercisePosition < request.exercises().size(); exercisePosition++) {
             ExerciseInput exercise = request.exercises().get(exercisePosition);
-            insertExercise(id, exercisePosition, exercise);
+            insertExercise(id, exercisePosition, exercise, catalog.resolve(owner, exercise));
             for (int setPosition = 0; setPosition < exercise.sets().size(); setPosition++) {
                 insertSet(id, exercisePosition, setPosition, exercise.sets().get(setPosition));
             }
@@ -69,28 +81,30 @@ class WorkoutService {
         }
 
         List<ExerciseDetail> exercises = jdbc.sql("""
-                        SELECT position, exercise_name
+                        SELECT position, exercise_id, exercise_name
                         FROM workout_exercises
                         WHERE workout_id = :id
                         ORDER BY position
                         """)
                 .param("id", id)
                 .query((rs, row) -> new ExerciseDetail(
-                        rs.getString("exercise_name"), findSets(id, rs.getInt("position"))))
+                        rs.getObject("exercise_id", UUID.class), rs.getString("exercise_name"),
+                        findSets(id, rs.getInt("position"))))
                 .list();
 
         WorkoutSummary workout = workouts.getFirst();
         return new WorkoutDetail(workout.workoutId(), workout.performedAt(), exercises);
     }
 
-    private void insertExercise(UUID workoutId, int position, ExerciseInput exercise) {
+    private void insertExercise(UUID workoutId, int position, ExerciseInput exercise, UUID exerciseId) {
         jdbc.sql("""
-                        INSERT INTO workout_exercises(workout_id, position, exercise_name)
-                        VALUES (:id, :position, :name)
+                        INSERT INTO workout_exercises(workout_id, position, exercise_name, exercise_id)
+                        VALUES (:id, :position, :name, :exerciseId)
                         """)
                 .param("id", workoutId)
                 .param("position", position)
                 .param("name", exercise.exerciseName())
+                .param("exerciseId", exerciseId)
                 .update();
     }
 

@@ -9,7 +9,19 @@ export interface ExerciseSet {
   rpe: number | null;
 }
 
+export interface CatalogInput {
+  name: string;
+  variant: string;
+  equipment: string;
+  aliases: string[];
+}
+
+export interface CatalogExercise extends CatalogInput {
+  exerciseId: string;
+}
+
 export interface Exercise {
+  exerciseId?: string | null;
   exerciseName: string;
   sets: ExerciseSet[];
 }
@@ -40,6 +52,14 @@ export class Workouts {
 
   create(performedAt: string, exercises: Exercise[]) {
     return this.request<Workout>('', JSON.stringify({ performedAt, exercises }));
+  }
+
+  searchCatalog(query: string) {
+    return this.request<CatalogExercise[]>('/catalog?q=' + encodeURIComponent(query));
+  }
+
+  addToCatalog(input: CatalogInput) {
+    return this.request<CatalogExercise>('/catalog', JSON.stringify(input));
   }
 
   preview(text: string) {
