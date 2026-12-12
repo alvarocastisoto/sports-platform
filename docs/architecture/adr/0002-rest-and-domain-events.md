@@ -1,6 +1,6 @@
 # ADR-0002: REST síncrono y eventos de dominio
 
-- Estado: propuesta, pendiente de aprobación.
+- Estado: aprobada para el MVP el 12 de diciembre de 2026.
 - Fecha: 2026-12-08.
 
 ## Contexto
