@@ -10,6 +10,12 @@ Errores con `application/problem+json` (RFC 9457): `type`, `title`, `status`, `d
 
 ## Sesiones de entrenamiento (training-service)
 
+### `POST /api/v1/workouts/preview`
+
+Requiere el mismo Bearer que el registro. Recibe `{"text":"Remo: 2x10 @ 12,5 kg por mancuerna"}`. Devuelve `200` con `exercises` en el formato de creación e `issues` con el número de línea (desde 1) y un mensaje por entrada inválida. El texto admite hasta 20 000 caracteres, 100 líneas y 300 caracteres por línea. Se ignoran líneas en blanco. La unidad y la modalidad son obligatorias. Se admite punto o coma decimal y la notación compacta `Remo 2x10 12.5 kg por mancuerna`.
+
+La vista previa no modifica la base de datos. El cliente conserva el texto y pide corregir cualquier diagnóstico antes de incorporar las series. La fecha y las correcciones se confirman al guardar mediante la operación siguiente.
+
 ### `POST /api/v1/workouts`
 
 Crea una sesión propia. No admite `userId` ni dueño en el cuerpo. Respuesta `201 Created`, cabecera `Location: /api/v1/workouts/{workoutId}` y representación creada. Validar carga decimal no negativa, unidad explícita, repeticiones enteras positivas y RPE opcional en escala 1–10. Se admiten hasta 100 ejercicios con 100 series por ejercicio.

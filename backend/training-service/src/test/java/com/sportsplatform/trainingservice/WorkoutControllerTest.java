@@ -20,7 +20,7 @@ class WorkoutControllerTest {
     @Test
     void obtainsOwnerFromJwtSubjectWhenReadingWorkout() {
         WorkoutService service = mock(WorkoutService.class);
-        WorkoutController controller = new WorkoutController(service);
+        WorkoutController controller = new WorkoutController(service, new WorkoutPreviewParser());
         UUID workoutId = UUID.randomUUID();
         WorkoutDetail workout = new WorkoutDetail(workoutId, OffsetDateTime.parse("2026-12-08T10:15:00Z"), List.of());
         Jwt jwt = Jwt.withTokenValue("token")
@@ -37,7 +37,7 @@ class WorkoutControllerTest {
 
     @Test
     void rejectsPageLimitsOutsideSupportedRange() {
-        WorkoutController controller = new WorkoutController(mock(WorkoutService.class));
+        WorkoutController controller = new WorkoutController(mock(WorkoutService.class), new WorkoutPreviewParser());
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
                 .subject("owner")

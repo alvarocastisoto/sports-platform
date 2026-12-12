@@ -100,6 +100,7 @@ a:focus-visible {
   font-weight: 600;
   min-width: 0;
 }
+.page textarea,
 .page input,
 .page select {
   width: 100%;
@@ -141,4 +142,14 @@ a:focus-visible {
 }
 .shell main {
   overflow: auto;
+}
+.page summary {
+  cursor: pointer;
+  color: var(--app-accent);
+  font-weight: 650;
+  padding-block: 1rem;
+}
+.page details {
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--app-border);
 }

@@ -23,8 +23,18 @@ import java.util.UUID;
         mediaType = "application/problem+json", schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
 class WorkoutController {
     private final WorkoutService service;
+    private final WorkoutPreviewParser previewParser;
 
-    WorkoutController(WorkoutService service) { this.service = service; }
+    WorkoutController(WorkoutService service, WorkoutPreviewParser previewParser) {
+        this.service = service;
+        this.previewParser = previewParser;
+    }
+
+    @PostMapping("/preview")
+    @ApiResponse(responseCode = "200", description = "Vista previa sin guardar cambios", useReturnTypeSchema = true)
+    WorkoutPreview preview(@Valid @RequestBody PreviewTextRequest request) {
+        return previewParser.parse(request.text());
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -16,6 +17,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -30,6 +32,7 @@ class WorkoutApiIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired WorkoutService workoutService;
+    @Autowired JdbcClient jdbc;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -107,5 +110,37 @@ class WorkoutApiIntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get.responses['404']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get").exists());
+
+    }
+
+    @Test
+    void previewsValidLinesAndIssuesWithoutPersistingAnything() throws Exception {
+        String owner = "preview-owner";
+        Integer before = jdbc.sql("SELECT COUNT(*) FROM workouts WHERE owner = :owner")
+                .param("owner", owner).query(Integer.class).single();
+        String text = "Press de banca: 3x8 @ 42,5 kg total rpe 8\n" +
+                "Remo 2x10 20 kg";
+
+        mvc.perform(post("/api/v1/workouts/preview").with(jwt().jwt(token -> token.subject(owner)))
+                        .contentType("application/json").content("{\"text\":" +
+                                new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(text) + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercises.length()").value(1))
+                .andExpect(jsonPath("$.exercises[0].exerciseName").value("Press de banca"))
+                .andExpect(jsonPath("$.exercises[0].sets.length()").value(3))
+                .andExpect(jsonPath("$.exercises[0].sets[0].weight").value(42.5))
+                .andExpect(jsonPath("$.issues.length()").value(1))
+                .andExpect(jsonPath("$.issues[0].line").value(2));
+
+        Integer after = jdbc.sql("SELECT COUNT(*) FROM workouts WHERE owner = :owner")
+                .param("owner", owner).query(Integer.class).single();
+        assertEquals(before, after);
+    }
+
+    @Test
+    void requiresAuthenticationForPreview() throws Exception {
+        mvc.perform(post("/api/v1/workouts/preview").contentType("application/json")
+                        .content("{\"text\":\"Squat: 3x5 @ 60 kg total\"}"))
+                .andExpect(status().isUnauthorized());
     }
 }

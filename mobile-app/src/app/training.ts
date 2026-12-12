@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { IonContent } from '@ionic/angular';
-import { Exercise, ExerciseSet, Workouts } from './workouts';
+import { Exercise, ExerciseSet, Preview, Workouts } from './workouts';
 
 function newSet(): ExerciseSet {
   return { repetitions: null, weight: null, weightUnit: 'kg', weightMode: 'TOTAL', rpe: null };
@@ -28,6 +28,48 @@ export class Training {
   protected date = localTime();
   protected readonly saving = signal(false);
   protected readonly failed = signal(false);
+  protected text = '';
+  protected readonly parsing = signal(false);
+  protected readonly issues = signal<Preview['issues']>([]);
+  protected readonly reviewing = signal(false);
+
+  protected async preview() {
+    if (this.parsing() || this.saving() || !this.text.trim()) return;
+    this.parsing.set(true);
+    this.issues.set([]);
+    try {
+      const result = await this.workouts.preview(this.text);
+      if (result.issues.length) {
+        this.issues.set(result.issues);
+        return;
+      }
+      const first = this.exercises[0];
+      const set = first.sets[0];
+      const empty =
+        this.exercises.length === 1 &&
+        !first.exerciseName &&
+        first.sets.length === 1 &&
+        set.repetitions == null &&
+        set.weight == null &&
+        set.rpe == null;
+      const combined = empty ? result.exercises : [...this.exercises, ...result.exercises];
+      if (combined.length > 100 || !result.exercises.length) {
+        this.issues.set([
+          { line: 0, message: 'La sesión debe contener entre 1 y 100 ejercicios.' },
+        ]);
+        return;
+      }
+      this.exercises = combined;
+      this.text = '';
+      this.reviewing.set(true);
+    } catch {
+      this.issues.set([
+        { line: 0, message: 'No se pudo preparar la vista previa. Vuelve a intentarlo.' },
+      ]);
+    } finally {
+      this.parsing.set(false);
+    }
+  }
 
   protected addExercise() {
     this.exercises.push(newExercise());
@@ -38,12 +80,14 @@ export class Training {
   }
 
   protected async save(form: NgForm) {
-    if (this.saving() || form.invalid || !this.date) return;
+    if (this.saving() || this.parsing() || this.text.trim() || form.invalid || !this.date) return;
     this.saving.set(true);
     this.failed.set(false);
     try {
       const saved = await this.workouts.create(new Date(this.date).toISOString(), this.exercises);
       this.exercises = [newExercise()];
+      this.reviewing.set(false);
+      this.issues.set([]);
       this.date = localTime();
       await this.router.navigate(['/historial', saved.workoutId]);
     } catch {

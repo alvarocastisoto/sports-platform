@@ -1,6 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 import type Keycloak from 'keycloak-js';
 
+declare const SPORTS_OIDC_PORT: number | undefined;
+const oidcPort = typeof SPORTS_OIDC_PORT === 'undefined' ? 8180 : SPORTS_OIDC_PORT;
+
 @Injectable({ providedIn: 'root' })
 export class Session {
   readonly signedIn = signal(false);
@@ -11,7 +14,7 @@ export class Session {
     try {
       const { default: Client } = await import('keycloak-js');
       this.client = new Client({
-        url: 'http://localhost:8180',
+        url: 'http://localhost:' + oidcPort,
         realm: 'sports-platform',
         clientId: 'sports-platform-web',
       });

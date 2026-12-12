@@ -2,12 +2,56 @@
   <section class="page">
     <p class="eyebrow">FUERZA</p>
     <h1>Nuevo entrenamiento</h1>
+    <details>
+      <summary>Introducir por texto</summary>
+      <p>
+        Escribe un ejercicio por línea. Indica series, repeticiones, peso en kg o lb y carga total o
+        por mancuerna.
+      </p>
+      <label
+        >Texto del entrenamiento
+        <textarea
+          [(ngModel)]="text"
+          (ngModelChange)="issues.set([])"
+          rows="3"
+          maxlength="20000"
+          [disabled]="parsing() || saving()"
+          placeholder="Press de banca: 3x8 @ 42,5 kg total RPE 8"
+        ></textarea>
+      </label>
+      <button
+        type="button"
+        class="quiet"
+        (click)="preview()"
+        [disabled]="!text.trim() || parsing() || saving()"
+      >
+        {{ parsing() ? 'Interpretando…' : 'Preparar vista previa' }}
+      </button>
+      @if (issues().length) {
+        <div role="alert">
+          @for (issue of issues(); track $index) {
+            <p>
+              @if (issue.line) {
+                Línea {{ issue.line }} ·
+              }
+              {{ issue.message }}
+            </p>
+          }
+        </div>
+      }
+    </details>
+    @if (text.trim()) {
+      <p>Prepara la vista previa o borra el texto para poder guardar.</p>
+    }
+    @if (reviewing()) {
+      <p role="status">Vista previa editable. Revisa la fecha y cada serie antes de confirmar.</p>
+    }
     <form #form="ngForm" (ngSubmit)="save(form)" ngNativeValidate>
-      <fieldset [disabled]="saving()">
+      <fieldset [disabled]="saving() || parsing()">
         <label
           >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
         /></label>
-        @for (exercise of exercises; track exercise; let i = $index) {
+        @for (exercise of exercises; track $index; let i = $index) {
           <article>
             <div class="row">
               <h2>Ejercicio {{ i + 1 }}</h2>
@@ -23,12 +67,12 @@
                 name="name-{{ i }}"
                 placeholder="Ej. Press de banca"
                 [(ngModel)]="exercise.exerciseName"
-                maxlength="100"
+                maxlength="200"
                 required
                 pattern=".*\S.*"
               />
             </label>
-            @for (set of exercise.sets; track set; let j = $index) {
+            @for (set of exercise.sets; track $index; let j = $index) {
               <div class="row">
                 <h3>Serie {{ j + 1 }}</h3>
                 @if (exercise.sets.length > 1) {
@@ -85,7 +129,15 @@
         }
         <div class="row">
           <button type="button" class="quiet" (click)="addExercise()">+ Añadir ejercicio</button>
-          <button type="submit">{{ saving() ? 'Guardando…' : 'Guardar entrenamiento' }}</button>
+          <button type="submit" [disabled]="!!text.trim()">
+            {{
+              saving()
+                ? 'Guardando…'
+                : reviewing()
+                  ? 'Confirmar y guardar'
+                  : 'Guardar entrenamiento'
+            }}
+          </button>
         </div>
       </fieldset>
       @if (failed()) {
