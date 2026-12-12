@@ -33,6 +33,7 @@ describe('Strength diary', () => {
     list.mockResolvedValue({ items: [last, prior], nextCursor: null });
     detail.mockRejectedValueOnce(new Error()).mockResolvedValue({
       ...last,
+      revision: 1,
       exercises: [exercise, { ...exercise, sets: [...exercise.sets, ...exercise.sets] }],
     });
     const fixture = TestBed.createComponent(Home);

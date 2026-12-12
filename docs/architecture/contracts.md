@@ -82,9 +82,21 @@ Cursor opaco y ligado al filtro/orden; una página vacía devuelve `items: []` y
 
 ### `GET /api/v1/workouts/{workoutId}`
 
-Devuelve `200` con representación de la sesión propia, `404` si no existe o no pertenece al sujeto para evitar revelar existencia ajena. La respuesta incluye `workoutId` y los mismos campos del cuerpo de creación, con todos los ejercicios y sus series. Actualización y borrado quedan fuera del MVP.
+Devuelve `200` con representación de la sesión propia, `404` si no existe o no pertenece al sujeto para evitar revelar existencia ajena. La respuesta incluye `workoutId`, `revision` y los mismos campos del cuerpo de creación, con todos los ejercicios y sus series. El alta devuelve el mismo detalle. La revisión inicial es 1, también para las sesiones anteriores a la migración. La lista conserva su formato y el cliente obtiene la revisión del detalle que muestra antes de modificarlo.
 
-## Hecho futuro `WorkoutRecorded`
+### `PUT /api/v1/workouts/{workoutId}?revision=N`
+
+Sustituye fecha, ejercicios y series de una sesión propia con el cuerpo y las validaciones del alta. Devuelve `200` con el mismo UUID y la revisión N+1, incluso si el contenido es idéntico. Cada pareja exacta de identificador y nombre del detalle anterior puede conservarse una vez por aparición, aunque el ejercicio haya cambiado de nombre, se haya retirado o el texto libre siga sin vínculo. Los cambios y las filas nuevas se resuelven contra el catálogo privado actual. Un fallo en cualquier fila revierte también la fecha, la revisión y las series anteriores.
+
+### `DELETE /api/v1/workouts/{workoutId}?revision=N`
+
+Tras confirmación del usuario, elimina la sesión y sus filas dependientes. Devuelve `204` sin cuerpo. En la misma transacción se guarda únicamente el UUID y la revisión terminal N+1 en `workout_deletions`. El borrado no modifica el catálogo.
+
+Ambas operaciones comparan en la base de datos el UUID, el propietario del JWT y la revisión vista por el cliente. La revisión es un entero positivo obligatorio. Si falta o es inválida se devuelve `400 INVALID_REQUEST`. Una sesión ajena, inexistente o eliminada devuelve `404 WORKOUT_NOT_FOUND`. Una revisión obsoleta de una sesión propia vigente devuelve `409 WORKOUT_REVISION_CONFLICT`. El cliente conserva el borrador ante un conflicto hasta que el usuario decida descartarlo y recargar. Nunca reintenta automáticamente con una revisión nueva. Después de una modificación se vuelve a consultar el historial desde la primera página y se recalcula el resumen al entrar en Inicio.
+
+## Eventos futuros de sesión
+
+`WorkoutRecorded` corresponde a la revisión 1. Cada `WorkoutUpdated` reemplazará la contribución anterior y `WorkoutDeleted` la retirará de forma terminal. Los consumidores conservarán la mayor revisión por UUID, incluso tras el borrado, e ignorarán revisiones iguales o anteriores. La revisión ordena cambios de una sesión y es independiente de `schemaVersion`. El registro mínimo de borrado no es una cola de eventos. Todavía no se publica en Kafka.
 
 Evento propuesto para analytics, cuando se implemente Kafka; no implica publicar datos actualmente. Esquema versionado y mínimo:
 
@@ -95,6 +107,7 @@ Evento propuesto para analytics, cuando se implemente Kafka; no implica publicar
   "schemaVersion": 1,
   "occurredAt": "2026-12-08T10:15:01Z",
   "workoutId": "c09e0786-4f12-4562-9350-d8ab8a9b610f",
+  "revision": 1,
   "subjectId": "oidc-subject-opaque",
   "performedAt": "2026-12-08T10:15:00Z"
 }

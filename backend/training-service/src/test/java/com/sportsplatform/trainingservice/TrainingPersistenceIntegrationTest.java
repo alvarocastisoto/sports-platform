@@ -72,12 +72,16 @@ class TrainingPersistenceIntegrationTest {
 
         startApplicationAndApplyMigration();
         int appliedChangesets = countChangesets(trainingDataSource);
-        assertEquals(3, appliedChangesets);
+        assertEquals(4, appliedChangesets);
         runLiquibase(trainingDataSource);
 
         var catalog = new ExerciseCatalog(jdbc);
         catalog.create(owner, new CatalogInput("Press histórico", null, null, null));
-        var exercise = new WorkoutService(jdbc, catalog).get(owner, workoutId).exercises().getFirst();
+        var workout = new WorkoutService(jdbc, catalog).get(owner, workoutId);
+        assertEquals(1, workout.revision());
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                jdbc.sql("UPDATE workouts SET revision = 0 WHERE id = ?").param(workoutId).update());
+        var exercise = workout.exercises().getFirst();
         assertEquals("Press histórico", exercise.exerciseName());
         assertNull(exercise.exerciseId());
         assertEquals(8, exercise.sets().getFirst().repetitions());
