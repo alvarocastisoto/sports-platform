@@ -8,9 +8,17 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Base64;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -25,8 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class GatewayRoutesTest {
 
     private static final String WEB_ORIGIN = "http://localhost:4200";
-    private static final String USERNAME = "gateway-test";
-    private static final String PASSWORD = UUID.randomUUID().toString();
+    private static final RSAKey SIGNING_KEY = signingKey();
+    private static final HttpServer JWKS = startJwks();
     private static final HttpServer USER = startUpstream("user");
     private static final HttpServer TRAINING = startUpstream("training");
 
@@ -38,14 +46,14 @@ class GatewayRoutesTest {
         registry.add("USER_SERVICE_URL", () -> origin(USER));
         registry.add("TRAINING_SERVICE_URL", () -> origin(TRAINING));
         registry.add("WEB_APP_ORIGIN", () -> WEB_ORIGIN);
-        registry.add("spring.security.user.name", () -> USERNAME);
-        registry.add("spring.security.user.password", () -> PASSWORD);
+        registry.add("OIDC_ISSUER_URI", () -> "http://127.0.0.1:" + JWKS.getAddress().getPort() + "/realms/test");
     }
 
     @AfterAll
     static void stopUpstreams() {
         USER.stop(0);
         TRAINING.stop(0);
+        JWKS.stop(0);
     }
 
     @Test
@@ -53,11 +61,11 @@ class GatewayRoutesTest {
         try (HttpClient client = HttpClient.newHttpClient()) {
             var profile = send(client, authenticatedRequest("/api/v1/users/me").GET());
             assertEquals(200, profile.statusCode());
-            assertEquals("user GET /api/v1/users/me", profile.body());
+            assertEquals("user GET /api/v1/users/me bearer=true", profile.body());
 
             var history = send(client, authenticatedRequest("/api/v1/workouts?limit=20").GET());
             assertEquals(200, history.statusCode());
-            assertEquals("training GET /api/v1/workouts?limit=20", history.body());
+            assertEquals("training GET /api/v1/workouts?limit=20 bearer=true", history.body());
         }
     }
 
@@ -92,14 +100,16 @@ class GatewayRoutesTest {
     @Test
     void preservesTheGatewayAuthenticationRequirement() throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            assertEquals(401, send(client, request("/api/v1/users/me").GET()).statusCode());
+            var denied = send(client, request("/api/v1/users/me").header("Origin", WEB_ORIGIN).GET());
+            assertEquals(401, denied.statusCode());
+            assertEquals(WEB_ORIGIN, denied.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+            assertEquals(401, send(client, request("/api/v1/users/me")
+                    .header("Authorization", "Basic dGVzdDp0ZXN0").GET()).statusCode());
         }
     }
 
     private HttpRequest.Builder authenticatedRequest(String path) {
-        var credentials = Base64.getEncoder()
-                .encodeToString((USERNAME + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
-        return request(path).header("Authorization", "Basic " + credentials);
+        return request(path).header("Authorization", "Bearer " + accessToken());
     }
 
     private HttpRequest.Builder request(String path) {
@@ -117,8 +127,15 @@ class GatewayRoutesTest {
             HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
                 try (exchange) {
+                    boolean bearerForwarded = exchange.getRequestHeaders().getFirst("Authorization") != null
+                            && exchange.getRequestHeaders().getFirst("Authorization").startsWith("Bearer ");
+                    String bearer = exchange.getRequestHeaders().getFirst("Authorization");
+                    if (bearer == null || !bearer.startsWith("Bearer ")) {
+                        exchange.sendResponseHeaders(401, -1);
+                        return;
+                    }
                     var response = (service + " " + exchange.getRequestMethod() + " "
-                            + exchange.getRequestURI()).getBytes(StandardCharsets.UTF_8);
+                            + exchange.getRequestURI() + " bearer=" + bearerForwarded).getBytes(StandardCharsets.UTF_8);
                     exchange.sendResponseHeaders(200, response.length);
                     exchange.getResponseBody().write(response);
                 }
@@ -132,5 +149,47 @@ class GatewayRoutesTest {
 
     private static String origin(HttpServer server) {
         return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    private static RSAKey signingKey() {
+        try {
+            return new com.nimbusds.jose.jwk.gen.RSAKeyGenerator(2048).keyID("gateway-routes").generate();
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static HttpServer startJwks() {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            var publicKey = new RSAKey.Builder(SIGNING_KEY.toRSAPublicKey()).keyID("gateway-routes").build();
+            byte[] body = ("{\"keys\":[" + publicKey.toJSONString() + "]}").getBytes(StandardCharsets.UTF_8);
+            server.createContext("/realms/test/protocol/openid-connect/certs", exchange -> {
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            server.start();
+            return server;
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static String accessToken() {
+        try {
+            Instant now = Instant.now();
+            var claims = new JWTClaimsSet.Builder().issuer(
+                            "http://127.0.0.1:" + JWKS.getAddress().getPort() + "/realms/test")
+                    .subject("gateway-test-subject").audience(List.of("sports-platform-api"))
+                    .issueTime(Date.from(now.minusSeconds(1))).expirationTime(Date.from(now.plusSeconds(60)))
+                    .jwtID(UUID.randomUUID().toString()).build();
+            var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("gateway-routes").build(), claims);
+            jwt.sign(new RSASSASigner(SIGNING_KEY));
+            return jwt.serialize();
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 }
