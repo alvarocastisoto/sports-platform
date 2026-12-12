@@ -89,6 +89,14 @@ El acceso administrativo inicial usa `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD
 
 Consulta el [arranque web y la configuración de Capacitor](mobile-app/README.md).
 
+## Integración continua
+
+El [workflow de CI](.github/workflows/ci.yml) se ejecuta en cada PR dirigida a `main` y en cada push a `main`. En Ubuntu 24.04 con Docker, Maven Wrapper y Temurin 25 compilan los cinco módulos y ejecutan las pruebas unitarias y de integración con PostgreSQL en Testcontainers. El frontend usa las versiones de Node y npm declaradas en [package.json](mobile-app/package.json) y se instala con `npm ci`. Tras probar y compilar Angular, Playwright usa Chromium y los JAR generados en el mismo job para verificar el MVP con Compose.
+
+Si falla un paso, el job falla. En la pestaña **Actions** se pueden consultar los resultados y descargar durante siete días el artefacto `surefire` con los informes XML de Maven, incluso si fallan las pruebas. Playwright informa el resultado E2E en los logs del job; no se publica su reporte HTML porque incluye los valores introducidos en los campos de prueba.
+
+Las cachés de dependencias usan los POM y la configuración del Wrapper para Maven, y `package-lock.json` para npm. El flujo E2E genera sus propias credenciales temporales y no requiere secretos del repositorio.
+
 ## Verificación completa del MVP
 
 Necesitas Java 25, Docker con contenedores Linux, Compose v2 y Node 24.15 o posterior de la serie 24. Desde la raíz, deja libres los puertos 24200, 28080, 28082, 28180 y 25432. Detén antes cualquier instancia manual del proyecto que los use.
