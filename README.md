@@ -22,6 +22,16 @@ Abre el POM raíz como proyecto Maven en IntelliJ, selecciona Maven Wrapper y co
 
 Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Consulta la [guía del gateway](backend/api-gateway/README.md) para probar sus rutas iniciales. Keycloak proporciona identidad al gateway y a training.
 
+## Arranque rápido local
+
+Con Java 25, Node 24.15+ (serie 24) y Docker Desktop iniciado con contenedores Linux, ejecuta desde la raíz:
+
+```powershell
+node scripts/start-dev.mjs
+```
+
+El lanzador compila gateway y training, instala dependencias web, crea un proyecto Compose local aislado por checkout, aprovisiona la base de training y una cuenta de prueba, espera a los servicios y abre http://localhost:4200. Las credenciales aleatorias se guardan en `.local/dev-credentials.json` (ignorado por Git); el usuario y la contraseña de prueba aparecen en la terminal. No reutiliza el volumen del arranque manual. Ctrl+C detiene los procesos y contenedores de este lanzador sin eliminar sus datos. Los puertos 5432, 8180, 8080, 8082 y 4200 deben estar disponibles; detén antes el arranque manual. Usa `--no-open` para no abrir el navegador. El lanzador no ejecuta la suite de pruebas: consulta la sección de verificación del MVP.
+
 ## OIDC en gateway y training
 
 Compose importa el realm local `sports-platform` en Keycloak. El cliente público `sports-platform-web` usa Authorization Code con PKCE S256, con origen `http://localhost:4200` y callback exacto `http://localhost:4200/auth/callback`. No se configura secreto, usuario ni otro grant para la aplicación web. El mapper incluye `sports-platform-api` en el access token solamente. Gateway y training validan Bearer JWT contra el issuer `OIDC_ISSUER_URI` (por defecto `http://localhost:8180/realms/sports-platform`), audiencia, firma, vigencia y `sub` no vacío; health permanece público. Ver [ADR 0003](docs/architecture/adr/0003-oidc-resource-security.md).
