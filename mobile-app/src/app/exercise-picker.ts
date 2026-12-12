@@ -68,7 +68,7 @@ export class ExercisePicker {
   protected readonly matches = signal<CatalogExercise[] | null>(null);
   protected readonly selection = signal<CatalogExercise | null>(null);
   protected readonly searching = signal(false);
-  protected readonly adding = signal(false);
+  readonly adding = signal(false);
   protected readonly error = signal('');
   protected query = '';
   protected name = '';

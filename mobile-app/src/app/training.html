@@ -22,7 +22,7 @@
               (ngModelChange)="issues.set([])"
               rows="3"
               maxlength="20000"
-              [disabled]="parsing() || saving()"
+              [disabled]="busy()"
               placeholder="Press de banca: 3x8 @ 42,5 kg total RPE 8"
             ></textarea>
           </label>
@@ -30,7 +30,7 @@
             type="button"
             class="quiet"
             (click)="preview()"
-            [disabled]="!text.trim() || parsing() || saving()"
+            [disabled]="!text.trim() || busy()"
           >
             {{ parsing() ? 'Interpretando…' : 'Preparar vista previa' }}
           </button>
@@ -57,7 +57,7 @@
         }
       </aside>
       <form #form="ngForm" (ngSubmit)="save(form)" ngNativeValidate>
-        <fieldset class="stack" [disabled]="saving() || parsing()">
+        <fieldset class="stack" [disabled]="busy()">
           <label class="panel date"
             >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
           /></label>
@@ -148,7 +148,7 @@
             <button type="button" class="quiet" (click)="addExercise()">
               <ion-icon [icon]="add" aria-hidden="true" /> Añadir ejercicio
             </button>
-            <button type="submit" [disabled]="!!text.trim() || saving() || parsing()">
+            <button type="submit" [disabled]="!!text.trim() || busy()">
               {{
                 saving()
                   ? 'Guardando…'

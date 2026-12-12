@@ -72,6 +72,41 @@ describe('Exercise catalog in training', () => {
     expect(addToCatalog).not.toHaveBeenCalled();
   });
 
+  it('locks a valid workout until the new variant is selected', async () => {
+    let finish!: (result: CatalogExercise) => void;
+    const pending = new Promise<CatalogExercise>((resolve) => (finish = resolve));
+    addToCatalog.mockReturnValueOnce(pending);
+    create.mockRejectedValue(new Error());
+    const { fixture, host, picker, fill, click } = await render();
+    const name = host.querySelector<HTMLInputElement>('article > label input')!;
+    const submit = host.querySelector<HTMLButtonElement>('[type=submit]')!;
+    await fill(name, 'Ejercicio anterior');
+    await fill(host.querySelector<HTMLInputElement>('.fields input[min="1"][step="1"]')!, '8');
+    await fill(host.querySelector<HTMLInputElement>('.fields input[min="0"]')!, '10');
+    await fill(picker.querySelector<HTMLInputElement>('details details input')!, entry.name);
+    await click('Añadir y seleccionar');
+
+    expect(name.matches(':disabled')).toBe(true);
+    expect(submit.disabled).toBe(true);
+    host.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+    expect(create).not.toHaveBeenCalled();
+    expect(name.value).toBe('Ejercicio anterior');
+
+    finish(entry);
+    await pending;
+    await fixture.whenStable();
+    expect(name.matches(':disabled')).toBe(false);
+    expect(name.value).toBe(entry.name);
+    expect(submit.disabled).toBe(false);
+    submit.click();
+    await fixture.whenStable();
+    expect(create.mock.calls[0][1][0]).toMatchObject({
+      exerciseId: entry.exerciseId,
+      exerciseName: entry.name,
+    });
+  });
+
   it('creates only on request and submits the selected ID with the workout', async () => {
     addToCatalog.mockResolvedValue(entry);
     create.mockRejectedValue(new Error());

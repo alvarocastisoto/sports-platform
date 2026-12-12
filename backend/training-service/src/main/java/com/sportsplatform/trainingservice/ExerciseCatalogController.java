@@ -37,14 +37,16 @@ class ExerciseCatalogController {
 
     @GetMapping("/{exerciseId}")
     @ApiResponse(responseCode = "200", description = "Ejercicio propio", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     CatalogExercise get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID exerciseId) {
         return catalog.get(jwt.getSubject(), exerciseId);
     }
 
     @PostMapping
     @ApiResponse(responseCode = "201", description = "Ejercicio creado", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "409", description = "Ejercicio duplicado", content = @Content)
+    @ApiResponse(responseCode = "409", description = "Ejercicio duplicado", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     ResponseEntity<CatalogExercise> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CatalogInput input) {
         CatalogExercise created = catalog.create(jwt.getSubject(), input);
         return ResponseEntity.created(URI.create("/api/v1/workouts/catalog/" + created.exerciseId())).body(created);
@@ -52,8 +54,10 @@ class ExerciseCatalogController {
 
     @PutMapping("/{exerciseId}")
     @ApiResponse(responseCode = "200", description = "Ejercicio actualizado", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content)
-    @ApiResponse(responseCode = "409", description = "Ejercicio duplicado", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Ejercicio duplicado", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     CatalogExercise update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID exerciseId,
                            @Valid @RequestBody CatalogInput input) {
         return catalog.update(jwt.getSubject(), exerciseId, input);
@@ -62,7 +66,8 @@ class ExerciseCatalogController {
     @DeleteMapping("/{exerciseId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(responseCode = "204", description = "Ejercicio retirado del catálogo")
-    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Ejercicio no disponible", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID exerciseId) {
         catalog.delete(jwt.getSubject(), exerciseId);
     }

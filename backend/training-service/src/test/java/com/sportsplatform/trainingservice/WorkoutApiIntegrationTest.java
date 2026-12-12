@@ -190,7 +190,7 @@ class WorkoutApiIntegrationTest {
 
     @Test
     void publishesBearerSecurityAndWorkoutContractsInOpenApi() throws Exception {
-        mvc.perform(get("/v3/api-docs").with(jwt().jwt(token -> token.subject("openapi-reader"))))
+        var api = mvc.perform(get("/v3/api-docs").with(jwt().jwt(token -> token.subject("openapi-reader"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
@@ -202,6 +202,17 @@ class WorkoutApiIntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get.responses['404']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get").exists());
+
+        for (String response : List.of(
+                "['/api/v1/workouts'].post.responses['404']",
+                "['/api/v1/workouts/catalog'].post.responses['409']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].get.responses['404']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].put.responses['404']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].put.responses['409']",
+                "['/api/v1/workouts/catalog/{exerciseId}'].delete.responses['404']")) {
+            api.andExpect(jsonPath("$.paths" + response + ".content['application/problem+json'].schema['$ref']")
+                    .value("#/components/schemas/ProblemDetail"));
+        }
 
     }
 
