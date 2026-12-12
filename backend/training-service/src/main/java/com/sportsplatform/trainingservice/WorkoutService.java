@@ -1,0 +1,194 @@
+package com.sportsplatform.trainingservice;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+class WorkoutService {
+    private static final String WORKOUT_COLUMNS = "SELECT id, performed_at FROM workouts ";
+    private static final RowMapper<WorkoutSummary> SUMMARY_MAPPER = (rs, row) ->
+            new WorkoutSummary(rs.getObject("id", UUID.class), rs.getObject("performed_at", OffsetDateTime.class));
+
+    private final JdbcClient jdbc;
+
+    WorkoutService(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Transactional
+    WorkoutDetail create(String owner, CreateWorkout request) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("INSERT INTO workouts(id, owner, performed_at) VALUES (:id, :owner, :at)")
+                .param("id", id)
+                .param("owner", owner)
+                .param("at", request.performedAt())
+                .update();
+
+        for (int exercisePosition = 0; exercisePosition < request.exercises().size(); exercisePosition++) {
+            ExerciseInput exercise = request.exercises().get(exercisePosition);
+            insertExercise(id, exercisePosition, exercise);
+            for (int setPosition = 0; setPosition < exercise.sets().size(); setPosition++) {
+                insertSet(id, exercisePosition, setPosition, exercise.sets().get(setPosition));
+            }
+        }
+        return get(owner, id);
+    }
+
+    @Transactional(readOnly = true)
+    WorkoutPage list(String owner, int limit, String cursor) {
+        UUID anchor = cursor == null ? null : resolveCursor(owner, cursor);
+        List<WorkoutSummary> rows = fetchPage(owner, anchor, limit + 1);
+        boolean hasNext = rows.size() > limit;
+        if (hasNext) {
+            rows = new ArrayList<>(rows.subList(0, limit));
+        }
+        String nextCursor = hasNext ? encodeCursor(rows.getLast().workoutId()) : null;
+        return new WorkoutPage(rows, nextCursor);
+    }
+
+    @Transactional(readOnly = true)
+    WorkoutDetail get(String owner, UUID id) {
+        List<WorkoutSummary> workouts = jdbc.sql(WORKOUT_COLUMNS + "WHERE id = :id AND owner = :owner")
+                .param("id", id)
+                .param("owner", owner)
+                .query(SUMMARY_MAPPER)
+                .list();
+        if (workouts.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        List<ExerciseDetail> exercises = jdbc.sql("""
+                        SELECT position, exercise_name
+                        FROM workout_exercises
+                        WHERE workout_id = :id
+                        ORDER BY position
+                        """)
+                .param("id", id)
+                .query((rs, row) -> new ExerciseDetail(
+                        rs.getString("exercise_name"), findSets(id, rs.getInt("position"))))
+                .list();
+
+        WorkoutSummary workout = workouts.getFirst();
+        return new WorkoutDetail(workout.workoutId(), workout.performedAt(), exercises);
+    }
+
+    private void insertExercise(UUID workoutId, int position, ExerciseInput exercise) {
+        jdbc.sql("""
+                        INSERT INTO workout_exercises(workout_id, position, exercise_name)
+                        VALUES (:id, :position, :name)
+                        """)
+                .param("id", workoutId)
+                .param("position", position)
+                .param("name", exercise.exerciseName())
+                .update();
+    }
+
+    private void insertSet(UUID workoutId, int exercisePosition, int setPosition, SetInput set) {
+        if (set.weight().scale() > 3 || set.weight().precision() > 10
+                || (set.rpe() != null && set.rpe().scale() > 1)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        jdbc.sql("""
+                        INSERT INTO workout_sets(
+                            workout_id, exercise_position, position, repetitions,
+                            weight, weight_unit, weight_mode, rpe
+                        ) VALUES (
+                            :id, :exercise, :position, :repetitions,
+                            :weight, :unit, :mode, :rpe
+                        )
+                        """)
+                .param("id", workoutId)
+                .param("exercise", exercisePosition)
+                .param("position", setPosition)
+                .param("repetitions", set.repetitions())
+                .param("weight", set.weight())
+                .param("unit", set.weightUnit().name())
+                .param("mode", set.weightMode().name())
+                .param("rpe", set.rpe())
+                .update();
+    }
+
+    private UUID resolveCursor(String owner, String cursor) {
+        UUID anchor;
+        try {
+            String decoded = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            anchor = UUID.fromString(decoded);
+            if (!anchor.toString().equals(decoded)) {
+                throw new IllegalArgumentException();
+            }
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+
+        Long owned = jdbc.sql("SELECT COUNT(*) FROM workouts WHERE id = :id AND owner = :owner")
+                .param("id", anchor)
+                .param("owner", owner)
+                .query(Long.class)
+                .single();
+        if (owned == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return anchor;
+    }
+
+    private List<WorkoutSummary> fetchPage(String owner, UUID anchor, int resultLimit) {
+        if (anchor == null) {
+            return jdbc.sql(WORKOUT_COLUMNS + """
+                            WHERE owner = :owner
+                            ORDER BY performed_at DESC, id DESC
+                            LIMIT :limit
+                            """)
+                    .param("owner", owner)
+                    .param("limit", resultLimit)
+                    .query(SUMMARY_MAPPER)
+                    .list();
+        }
+        return jdbc.sql(WORKOUT_COLUMNS + """
+                        WHERE owner = :owner
+                          AND (performed_at, id) < (
+                              SELECT performed_at, id FROM workouts WHERE id = :anchor AND owner = :owner
+                          )
+                        ORDER BY performed_at DESC, id DESC
+                        LIMIT :limit
+                        """)
+                .param("owner", owner)
+                .param("anchor", anchor)
+                .param("limit", resultLimit)
+                .query(SUMMARY_MAPPER)
+                .list();
+    }
+
+    private String encodeCursor(UUID workoutId) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(workoutId.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private List<SetDetail> findSets(UUID workoutId, int exercisePosition) {
+        return jdbc.sql("""
+                        SELECT repetitions, weight, weight_unit, weight_mode, rpe
+                        FROM workout_sets
+                        WHERE workout_id = :id AND exercise_position = :exercise
+                        ORDER BY position
+                        """)
+                .param("id", workoutId)
+                .param("exercise", exercisePosition)
+                .query((rs, row) -> new SetDetail(
+                        rs.getInt("repetitions"),
+                        rs.getBigDecimal("weight"),
+                        WeightUnit.valueOf(rs.getString("weight_unit")),
+                        WeightMode.valueOf(rs.getString("weight_mode")),
+                        rs.getBigDecimal("rpe")))
+                .list();
+    }
+}

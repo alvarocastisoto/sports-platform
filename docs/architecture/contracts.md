@@ -1,6 +1,6 @@
 # Contratos iniciales
 
-Estado: propuesta v0.1, no implementada ni aprobada. Contratos REST públicos atraviesan el gateway; el gateway enruta sin alterar la semántica. Base path sugerido: `/api/v1`. JSON usa nombres `camelCase`, fechas de instante ISO-8601 UTC y UUID como identificadores opacos.
+Los endpoints de entrenamientos usan el prefijo `/api/v1`, JSON en camelCase, instantes ISO-8601 y UUID. Perfil y eventos son propuestas futuras. El contrato OpenAPI se consulta con un access token en `GET /v3/api-docs` de training-service.
 
 ## Autenticación y errores
 
@@ -12,27 +12,27 @@ Errores con `application/problem+json` (RFC 9457): `type`, `title`, `status`, `d
 
 ### `POST /api/v1/workouts`
 
-Crea una sesión propia. No admite `userId` ni dueño en el cuerpo. Respuesta `201 Created`, cabecera `Location: /api/v1/workouts/{workoutId}` y representación creada. Validar carga decimal no negativa, unidad explícita, repeticiones enteras positivas y RPE opcional en escala 1–10. Los campos y restricciones son propuesta inicial a confirmar con el dominio.
+Crea una sesión propia. No admite `userId` ni dueño en el cuerpo. Respuesta `201 Created`, cabecera `Location: /api/v1/workouts/{workoutId}` y representación creada. Validar carga decimal no negativa, unidad explícita, repeticiones enteras positivas y RPE opcional en escala 1–10. Se admiten hasta 100 ejercicios con 100 series por ejercicio.
 
 ```json
 {
   "performedAt": "2026-12-08T10:15:00Z",
   "exercises": [
     {
-      "exerciseId": "f74251ed-b899-4f4d-975c-f3b71cd69b61",
+      "exerciseName": "Press de banca",
       "sets": [
-        { "repetitions": 8, "weight": 40.0, "weightUnit": "kg", "rpe": 7 }
+        { "repetitions": 8, "weight": 40.0, "weightUnit": "kg", "weightMode": "TOTAL", "rpe": 7 }
       ]
     }
   ]
 }
 ```
 
-`exerciseId` representa la referencia propuesta si el MVP dispone de un catálogo inicial. KAN-19 definirá cómo obtiene el cliente un ejercicio válido o si la primera versión acepta un nombre en su lugar. El alcance del MVP no requiere un servicio de catálogo separado. Un registro admite varios ejercicios y cada ejercicio varias series. `performedAt` se almacena como instante UTC; zona local del usuario no se infiere. Acordar si peso representa carga total o por mancuerna antes de habilitar cargas con semántica ambigua.
+El nombre del ejercicio es obligatorio. La serie indica peso en `kg` o `lb`, con hasta tres decimales, y carga `TOTAL` o `PER_DUMBBELL`. El RPE admite un decimal. La hora se almacena como instante y se presenta en la zona del usuario.
 
 ### `GET /api/v1/workouts`
 
-Devuelve resúmenes sin series de las sesiones propias, ordenadas por `performedAt` descendente y desempate estable por `workoutId`. Paginación propuesta basada en cursor:
+Devuelve resúmenes sin series de las sesiones propias, ordenadas por `performedAt` descendente y desempate estable por `workoutId`. Paginación basada en cursor:
 
 `?limit=20&cursor=<opaque>` (límite predeterminado 20, máximo 100). Respuesta `200`:
 
@@ -52,7 +52,7 @@ Cursor opaco y ligado al filtro/orden; una página vacía devuelve `items: []` y
 
 ### `GET /api/v1/workouts/{workoutId}`
 
-Devuelve `200` con representación de la sesión propia, `404` si no existe o no pertenece al sujeto para evitar revelar existencia ajena. La respuesta incluye `workoutId` y los mismos campos del cuerpo de creación, con todos los ejercicios y sus series. KAN-20 publicará la representación definitiva en OpenAPI. Actualización y borrado quedan fuera del MVP.
+Devuelve `200` con representación de la sesión propia, `404` si no existe o no pertenece al sujeto para evitar revelar existencia ajena. La respuesta incluye `workoutId` y los mismos campos del cuerpo de creación, con todos los ejercicios y sus series. Actualización y borrado quedan fuera del MVP.
 
 ## Hecho futuro `WorkoutRecorded`
 

@@ -45,7 +45,7 @@ class WorkoutApiIntegrationTest {
                 """;
         String id = mvc.perform(post("/api/v1/workouts").with(jwt().jwt(token -> token.subject("owner-a"))).with(csrf())
                         .contentType("application/json").content(request))
-                .andExpect(status().isCreated()).andExpect(header().exists("Location"))
+                .andExpect(status().isCreated()).andExpect(header().string("Location", org.hamcrest.Matchers.startsWith("/api/v1/workouts/")))
                 .andExpect(jsonPath("$.exercises[0].sets[0].weight").value(12.375)).andReturn()
                 .getResponse().getContentAsString();
         String workoutId = new com.fasterxml.jackson.databind.ObjectMapper().readTree(id).get("workoutId").asText();
@@ -93,5 +93,19 @@ class WorkoutApiIntegrationTest {
         assertThrows(ResponseStatusException.class, () -> workoutService.create("owner-d", invalidWorkout));
         mvc.perform(get("/api/v1/workouts").with(jwt().jwt(token -> token.subject("owner-d"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void publishesBearerSecurityAndWorkoutContractsInOpenApi() throws Exception {
+        mvc.perform(get("/v3/api-docs").with(jwt().jwt(token -> token.subject("openapi-reader"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.paths['/api/v1/workouts'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts'].post.responses['401']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get.responses['404']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get").exists());
     }
 }
