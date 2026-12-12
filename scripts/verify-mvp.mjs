@@ -19,6 +19,17 @@ const environment = {
   SPORTS_REALM_FILE: realmFile,
   POSTGRES_PORT: "25432",
 };
+if (process.env.GITHUB_ACTIONS === "true") {
+  for (const secret of [
+    password,
+    dbPassword,
+    environment.POSTGRES_PASSWORD,
+    environment.KEYCLOAK_DB_PASSWORD,
+    environment.KEYCLOAK_ADMIN_PASSWORD,
+  ]) {
+    process.stdout.write(`::add-mask::${secret}\n`);
+  }
+}
 const processes = [];
 const compose = (args, input) =>
   execFileSync("docker", ["compose", "-p", project, ...args], {
