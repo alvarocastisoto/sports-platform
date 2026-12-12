@@ -20,7 +20,13 @@ Abre el POM raíz como proyecto Maven en IntelliJ, selecciona Maven Wrapper y co
 .\mvnw.cmd -pl backend/api-gateway verify
 ```
 
-Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Consulta la [guía del gateway](backend/api-gateway/README.md) para probar sus rutas iniciales. La integración de Keycloak con las aplicaciones, Kafka y la lógica de negocio se abordan en incrementos posteriores.
+Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios de dominio desactivan la configuración del origen de datos solo durante la prueba. El arranque normal de esos servicios requiere configurar sus respectivos PostgreSQL y changelogs Liquibase. Consulta la [guía del gateway](backend/api-gateway/README.md) para probar sus rutas iniciales. Keycloak proporciona identidad al gateway y a training.
+
+## OIDC en gateway y training
+
+Compose importa el realm local `sports-platform` en Keycloak. El cliente público `sports-platform-web` usa Authorization Code con PKCE S256, con origen `http://localhost:4200` y callback exacto `http://localhost:4200/auth/callback`. No se configura secreto, usuario ni otro grant para la aplicación web. El mapper incluye `sports-platform-api` en el access token solamente. Gateway y training validan Bearer JWT contra el issuer `OIDC_ISSUER_URI` (por defecto `http://localhost:8180/realms/sports-platform`), audiencia, firma, vigencia y `sub` no vacío; health permanece público. Ver [ADR 0003](docs/architecture/adr/0003-oidc-resource-security.md).
+
+El arranque con importación omite los realms ya existentes. Para desarrollo con un realm previo, confirma el cliente, el callback y la audiencia antes de probar. Crea usuarios de prueba desde la consola del realm y asigna una contraseña local no temporal. Nunca guardes esas credenciales en Git.
 
 Consulta la [guía del entorno](docs/entorno-backend.md) para el diagnóstico inicial del equipo y la [propuesta de arquitectura](docs/architecture/README.md) para límites, contratos y flujos previstos.
 

@@ -18,7 +18,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
-    command: ["start-dev"]
+    command: ["start-dev", "--import-realm"]
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
@@ -30,6 +30,8 @@ services:
       KC_METRICS_ENABLED: "true"
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./docker/keycloak/realm-sports-platform.json:/opt/keycloak/data/import/sports-platform-realm.json:ro
     depends_on:
       postgres:
         condition: service_healthy
