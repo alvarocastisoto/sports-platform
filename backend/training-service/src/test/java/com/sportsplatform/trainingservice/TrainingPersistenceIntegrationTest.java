@@ -44,7 +44,7 @@ class TrainingPersistenceIntegrationTest {
 
         startApplicationAndApplyMigration();
         int appliedChangesets = countChangesets(trainingDataSource);
-        assertEquals(1, appliedChangesets);
+        assertEquals(2, appliedChangesets);
 
         UUID workoutId = UUID.randomUUID();
         String owner = "oidc-subject-opaque";

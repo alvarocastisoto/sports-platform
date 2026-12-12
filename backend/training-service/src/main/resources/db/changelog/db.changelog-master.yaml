@@ -23,3 +23,107 @@ databaseChangeLog:
                   type: TIMESTAMP WITH TIME ZONE
                   constraints:
                     nullable: false
+  - changeSet:
+      id: 0002-create-workout-exercises-and-sets
+      author: sports-platform
+      changes:
+        - createTable:
+            tableName: workout_exercises
+            columns:
+              - column:
+                  name: workout_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_workout_exercises_workout
+                    references: workouts(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: exercise_name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: workout_exercises
+            columnNames: workout_id, position
+            constraintName: pk_workout_exercises
+        - sql:
+            sql: ALTER TABLE workout_exercises ADD CONSTRAINT ck_workout_exercises_position CHECK (position >= 0)
+        - createTable:
+            tableName: workout_sets
+            columns:
+              - column:
+                  name: workout_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: exercise_position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: repetitions
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: weight
+                  type: NUMERIC(10,3)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: weight_unit
+                  type: VARCHAR(2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: weight_mode
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rpe
+                  type: NUMERIC(3,1)
+        - addPrimaryKey:
+            tableName: workout_sets
+            columnNames: workout_id, exercise_position, position
+            constraintName: pk_workout_sets
+        - addForeignKeyConstraint:
+            baseTableName: workout_sets
+            baseColumnNames: workout_id, exercise_position
+            referencedTableName: workout_exercises
+            referencedColumnNames: workout_id, position
+            constraintName: fk_workout_sets_exercise
+            onDelete: CASCADE
+        - sql:
+            sql: >-
+              ALTER TABLE workout_sets
+              ADD CONSTRAINT ck_workout_sets_position CHECK (position >= 0),
+              ADD CONSTRAINT ck_workout_sets_repetitions CHECK (repetitions > 0),
+              ADD CONSTRAINT ck_workout_sets_weight CHECK (weight >= 0),
+              ADD CONSTRAINT ck_workout_sets_weight_unit CHECK (weight_unit IN ('kg', 'lb')),
+              ADD CONSTRAINT ck_workout_sets_weight_mode CHECK (weight_mode IN ('TOTAL', 'PER_DUMBBELL')),
+              ADD CONSTRAINT ck_workout_sets_rpe CHECK (rpe IS NULL OR (rpe >= 1 AND rpe <= 10))
+        - createIndex:
+            tableName: workouts
+            indexName: ix_workouts_owner_performed_id
+            columns:
+              - column:
+                  name: owner
+              - column:
+                  name: performed_at
+                  descending: true
+              - column:
+                  name: id
+                  descending: true
