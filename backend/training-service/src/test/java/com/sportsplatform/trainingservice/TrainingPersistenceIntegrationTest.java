@@ -57,6 +57,30 @@ class TrainingPersistenceIntegrationTest {
         assertWorkout(trainingDataSource, workoutId, owner, performedAt);
         assertTrainingCannotReadKeycloakData();
         assertKeycloakCannotConnectToTraining();
+        assertUnsafeReprovisioningFailsWithoutChangingGrants();
+    }
+
+    private static void assertUnsafeReprovisioningFailsWithoutChangingGrants() throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement admin = connection.createStatement()) {
+            admin.execute("GRANT keycloak TO training_service");
+            assertProvisioningRejected("must not be a member");
+            admin.execute("REVOKE keycloak FROM training_service");
+            admin.execute("GRANT CONNECT ON DATABASE training TO PUBLIC, keycloak");
+            assertProvisioningRejected("keycloak has CONNECT");
+            try (ResultSet grants = admin.executeQuery(
+                    "SELECT has_database_privilege('public', 'training', 'CONNECT')")) {
+                assertTrue(grants.next());
+                assertTrue(grants.getBoolean(1));
+            }
+        }
+    }
+
+    private static void assertProvisioningRejected(String reason) throws Exception {
+        var result = executeProvisioning();
+        assertTrue(result.getExitCode() != 0);
+        assertTrue(result.getStderr().contains(reason), result.getStderr());
     }
 
     private static void provisionTestDatabases() throws Exception {
@@ -89,10 +113,14 @@ class TrainingPersistenceIntegrationTest {
     }
 
     private static void runProvisioningScript() throws Exception {
-        var result = POSTGRES.execInContainer(
+        var result = executeProvisioning();
+        assertEquals(0, result.getExitCode(), result.getStdout() + result.getStderr());
+    }
+
+    private static org.testcontainers.containers.Container.ExecResult executeProvisioning() throws Exception {
+        return POSTGRES.execInContainer(
                 "psql", "-v", "ON_ERROR_STOP=1", "-U", POSTGRES.getUsername(),
                 "-d", "postgres", "-f", "/tmp/provision-training-db.sql");
-        assertEquals(0, result.getExitCode(), result.getStdout() + result.getStderr());
     }
 
     private static void startApplicationAndApplyMigration() {

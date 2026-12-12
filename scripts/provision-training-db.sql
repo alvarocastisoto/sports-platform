@@ -35,11 +35,11 @@ BEGIN
     END IF;
 
     IF EXISTS (
-        SELECT 1 FROM pg_database
-        WHERE datname = 'training' AND pg_get_userbyid(datdba) <> 'training_service'
+        SELECT 1 FROM pg_auth_members
+        WHERE member = 'training_service'::regrole
     ) THEN
         RAISE EXCEPTION USING ERRCODE = '42501',
-            MESSAGE = 'existing training database is not owned by training_service; refusing to change its owner or ACLs';
+            MESSAGE = 'training_service must not be a member of other roles';
     END IF;
 END
 $$;
@@ -61,6 +61,8 @@ BEGIN
 END
 $$;
 
+\connect training
+BEGIN;
 REVOKE CONNECT ON DATABASE training FROM PUBLIC;
 GRANT CONNECT ON DATABASE training TO training_service;
 
@@ -86,7 +88,7 @@ BEGIN
 END
 $$;
 
-\connect training
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO training_service;
+COMMIT;
 SELECT current_database() AS database, current_user AS connected_role;
