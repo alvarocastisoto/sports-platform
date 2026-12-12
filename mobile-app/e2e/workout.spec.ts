@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 async function login(page: Page, username: string) {
-  await page.goto('http://localhost:4200');
+  await page.goto('http://localhost:24200');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await page.locator('#username').fill(username);
   await page.locator('#password').fill(process.env['SPORTS_TEST_PASSWORD']!);
@@ -13,7 +13,7 @@ test('inicio y cierre de sesión OIDC', async ({ page }) => {
   await login(page, 'athlete-one');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
-  for (const port of [28080, 8082]) {
+  for (const port of [28080, 28082]) {
     const result = await page.request.get('http://127.0.0.1:' + port + '/api/v1/workouts');
     expect(result.status()).toBe(401);
   }

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
-const project = "sports-test-" + randomUUID().slice(0, 8);
+const project = "sports-test-" + randomUUID();
+const realmFile = "./.local/" + project + "-realm.json";
 const password = randomUUID();
 const dbPassword = randomUUID().replaceAll("-", "");
 const environment = {
@@ -14,7 +15,8 @@ const environment = {
   KEYCLOAK_DB_PASSWORD: randomUUID(),
   KEYCLOAK_ADMIN: "test-admin",
   KEYCLOAK_ADMIN_PASSWORD: randomUUID(),
-  KEYCLOAK_PORT: "8180",
+  KEYCLOAK_PORT: "28180",
+  SPORTS_REALM_FILE: realmFile,
   POSTGRES_PORT: "25432",
 };
 const processes = [];
@@ -64,12 +66,12 @@ function service(name, port, extra = {}) {
     ...extra,
     SERVER_PORT: String(port),
     SERVER_ADDRESS: "127.0.0.1",
-    OIDC_ISSUER_URI: "http://localhost:8180/realms/sports-platform",
+    OIDC_ISSUER_URI: "http://localhost:28180/realms/sports-platform",
   });
 }
 
 async function provisionUsers() {
-  const base = "http://127.0.0.1:8180";
+  const base = "http://127.0.0.1:28180";
   const token = await fetch(
     base + "/realms/master/protocol/openid-connect/token",
     {
@@ -110,6 +112,9 @@ async function provisionUsers() {
   }
 }
 
+mkdirSync(".local", { recursive: true });
+const realm = readFileSync("docker/keycloak/realm-sports-platform.json", "utf8");
+writeFileSync(realmFile, realm.replaceAll("http://localhost:4200", "http://localhost:24200"), { flag: "wx" });
 try {
   compose(["up", "-d", "--wait", "--wait-timeout", "180"]);
   const sql = readFileSync("scripts/provision-training-db.sql", "utf8");
@@ -129,24 +134,24 @@ try {
     sql + "\nALTER ROLE training_service PASSWORD '" + dbPassword + "';\n",
   );
   await provisionUsers();
-  service("training-service", 8082, {
+  service("training-service", 28082, {
     TRAINING_DB_USERNAME: "training_service",
     TRAINING_DB_PASSWORD: dbPassword,
     TRAINING_DB_URL: "jdbc:postgresql://127.0.0.1:25432/training",
   });
   service("api-gateway", 28080, {
-    TRAINING_SERVICE_URL: "http://127.0.0.1:8082",
-    WEB_APP_ORIGIN: "http://localhost:4200",
+    TRAINING_SERVICE_URL: "http://127.0.0.1:28082",
+    WEB_APP_ORIGIN: "http://localhost:24200",
   });
   launch(
     process.execPath,
-    ["node_modules/@angular/cli/bin/ng.js", "serve", "--port", "4200"],
+    ["node_modules/@angular/cli/bin/ng.js", "serve", "--configuration", "e2e", "--port", "24200"],
     { NG_CLI_ANALYTICS: "false", SPORTS_GATEWAY: "http://127.0.0.1:28080" },
   );
   for (const url of [
-    "http://127.0.0.1:8082/actuator/health",
+    "http://127.0.0.1:28082/actuator/health",
     "http://127.0.0.1:28080/actuator/health",
-    "http://localhost:4200",
+    "http://localhost:24200",
   ]) {
     await ready(url);
     console.log("Disponible", url);
@@ -162,5 +167,9 @@ try {
   );
 } finally {
   for (const child of processes) child.kill();
-  compose(["down", "--volumes"]);
+  try {
+    compose(["down", "--volumes"]);
+  } finally {
+    unlinkSync(realmFile);
+  }
 }

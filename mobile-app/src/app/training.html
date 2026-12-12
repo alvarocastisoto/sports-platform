@@ -51,7 +51,7 @@
         <label
           >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
         /></label>
-        @for (exercise of exercises; track exercise; let i = $index) {
+        @for (exercise of exercises; track $index; let i = $index) {
           <article>
             <div class="row">
               <h2>Ejercicio {{ i + 1 }}</h2>
@@ -72,7 +72,7 @@
                 pattern=".*\S.*"
               />
             </label>
-            @for (set of exercise.sets; track set; let j = $index) {
+            @for (set of exercise.sets; track $index; let j = $index) {
               <div class="row">
                 <h3>Serie {{ j + 1 }}</h3>
                 @if (exercise.sets.length > 1) {

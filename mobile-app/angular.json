@@ -28,6 +28,9 @@
             ]
           },
           "configurations": {
+            "e2e": {
+              "define": { "SPORTS_OIDC_PORT": "28180" }
+            },
             "production": {
               "budgets": [
                 {
@@ -55,6 +58,9 @@
           "builder": "@angular/build:dev-server",
           "options": { "proxyConfig": "proxy.conf.cjs" },
           "configurations": {
+            "e2e": {
+              "buildTarget": "mobile-app:build:development,e2e"
+            },
             "production": {
               "buildTarget": "mobile-app:build:production"
             },

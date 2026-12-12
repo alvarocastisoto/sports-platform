@@ -31,7 +31,7 @@ services:
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
     volumes:
-      - ./docker/keycloak/realm-sports-platform.json:/opt/keycloak/data/import/sports-platform-realm.json:ro
+      - ${SPORTS_REALM_FILE:-./docker/keycloak/realm-sports-platform.json}:/opt/keycloak/data/import/sports-platform-realm.json:ro
     depends_on:
       postgres:
         condition: service_healthy
