@@ -1,0 +1,217 @@
+package com.sportsplatform.trainingservice;
+
+import liquibase.integration.spring.SpringLiquibase;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.MountableFile;
+
+import javax.sql.DataSource;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@Testcontainers
+class TrainingPersistenceIntegrationTest {
+
+    private static final String TRAINING_USERNAME = "training_service";
+    private static final String TRAINING_PASSWORD = "training-test-password";
+    private static final String KEYCLOAK_USERNAME = "keycloak";
+    private static final String KEYCLOAK_PASSWORD = "keycloak-test-password";
+
+    @Container
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18.7");
+
+    @Test
+    void migratesAndPersistsWorkoutsWhileEnforcingDatabaseIsolation() throws Exception {
+        provisionTestDatabases();
+        DataSource trainingDataSource = dataSource("training", TRAINING_USERNAME, TRAINING_PASSWORD);
+
+        startApplicationAndApplyMigration();
+        int appliedChangesets = countChangesets(trainingDataSource);
+        assertEquals(1, appliedChangesets);
+
+        UUID workoutId = UUID.randomUUID();
+        String owner = "oidc-subject-opaque";
+        OffsetDateTime performedAt = OffsetDateTime.parse("2026-12-08T10:15:00Z");
+        insertWorkout(trainingDataSource, workoutId, owner, performedAt);
+
+        runLiquibase(trainingDataSource);
+
+        assertEquals(appliedChangesets, countChangesets(trainingDataSource));
+        assertWorkout(trainingDataSource, workoutId, owner, performedAt);
+        assertTrainingCannotReadKeycloakData();
+        assertKeycloakCannotConnectToTraining();
+        assertUnsafeReprovisioningFailsWithoutChangingGrants();
+    }
+
+    private static void assertUnsafeReprovisioningFailsWithoutChangingGrants() throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement admin = connection.createStatement()) {
+            admin.execute("GRANT keycloak TO training_service");
+            assertProvisioningRejected("must not be a member");
+            admin.execute("REVOKE keycloak FROM training_service");
+            admin.execute("GRANT CONNECT ON DATABASE training TO PUBLIC, keycloak");
+            assertProvisioningRejected("keycloak has CONNECT");
+            try (ResultSet grants = admin.executeQuery(
+                    "SELECT has_database_privilege('public', 'training', 'CONNECT')")) {
+                assertTrue(grants.next());
+                assertTrue(grants.getBoolean(1));
+            }
+        }
+    }
+
+    private static void assertProvisioningRejected(String reason) throws Exception {
+        var result = executeProvisioning();
+        assertTrue(result.getExitCode() != 0);
+        assertTrue(result.getStderr().contains(reason), result.getStderr());
+    }
+
+    private static void provisionTestDatabases() throws Exception {
+        Path setupScript = findRepositoryRoot().resolve("scripts/provision-training-db.sql");
+        POSTGRES.copyFileToContainer(MountableFile.forHostPath(setupScript), "/tmp/provision-training-db.sql");
+        runProvisioningScript();
+
+        // The script deliberately leaves the new login password unset; this is test-only fixture setup.
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute("ALTER ROLE training_service PASSWORD '" + TRAINING_PASSWORD + "'");
+            statement.execute("CREATE ROLE keycloak LOGIN PASSWORD '" + KEYCLOAK_PASSWORD + "'");
+            statement.execute("CREATE DATABASE keycloak OWNER keycloak");
+        }
+
+        // Re-running the actual provisioning script must preserve both ownership and the role password.
+        runProvisioningScript();
+        try (Connection ignored = DriverManager.getConnection(
+                databaseUrl("training"), TRAINING_USERNAME, TRAINING_PASSWORD)) {
+            assertTrue(true);
+        }
+
+        try (Connection connection = DriverManager.getConnection(
+                databaseUrl("keycloak"), KEYCLOAK_USERNAME, KEYCLOAK_PASSWORD);
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE private_marker (value TEXT NOT NULL)");
+            statement.execute("INSERT INTO private_marker (value) VALUES ('keycloak-only')");
+        }
+    }
+
+    private static void runProvisioningScript() throws Exception {
+        var result = executeProvisioning();
+        assertEquals(0, result.getExitCode(), result.getStdout() + result.getStderr());
+    }
+
+    private static org.testcontainers.containers.Container.ExecResult executeProvisioning() throws Exception {
+        return POSTGRES.execInContainer(
+                "psql", "-v", "ON_ERROR_STOP=1", "-U", POSTGRES.getUsername(),
+                "-d", "postgres", "-f", "/tmp/provision-training-db.sql");
+    }
+
+    private static void startApplicationAndApplyMigration() {
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TrainingServiceApplication.class)
+                .properties(
+                        "spring.main.web-application-type=none",
+                        "TRAINING_DB_URL=" + databaseUrl("training"),
+                        "TRAINING_DB_USERNAME=" + TRAINING_USERNAME,
+                        "TRAINING_DB_PASSWORD=" + TRAINING_PASSWORD
+                )
+                .run()) {
+            assertTrue(context.isActive());
+        }
+    }
+
+    private static void runLiquibase(DataSource dataSource) throws Exception {
+        SpringLiquibase liquibase = new SpringLiquibase();
+        liquibase.setDataSource(dataSource);
+        liquibase.setChangeLog("classpath:db/changelog/db.changelog-master.yaml");
+        liquibase.afterPropertiesSet();
+    }
+
+    private static int countChangesets(DataSource dataSource) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM databasechangelog")) {
+            assertTrue(resultSet.next());
+            return resultSet.getInt(1);
+        }
+    }
+
+    private static void insertWorkout(
+            DataSource dataSource, UUID id, String owner, OffsetDateTime performedAt
+    ) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(
+                     "INSERT INTO workouts (id, owner, performed_at) VALUES (?, ?, ?)")) {
+            statement.setObject(1, id);
+            statement.setString(2, owner);
+            statement.setObject(3, performedAt);
+            assertEquals(1, statement.executeUpdate());
+        }
+    }
+
+    private static void assertWorkout(
+            DataSource dataSource, UUID id, String expectedOwner, OffsetDateTime expectedPerformedAt
+    ) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(
+                     "SELECT owner, performed_at FROM workouts WHERE id = ?")) {
+            statement.setObject(1, id);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next());
+                assertEquals(expectedOwner, resultSet.getString("owner"));
+                assertEquals(expectedPerformedAt, resultSet.getObject("performed_at", OffsetDateTime.class));
+                assertFalse(resultSet.next());
+            }
+        }
+    }
+
+    private static void assertTrainingCannotReadKeycloakData() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+                databaseUrl("keycloak"), TRAINING_USERNAME, TRAINING_PASSWORD)) {
+            SQLException failure = assertThrows(SQLException.class,
+                    () -> connection.createStatement().executeQuery("SELECT value FROM private_marker"));
+            assertEquals("42501", failure.getSQLState());
+        }
+    }
+
+    private static void assertKeycloakCannotConnectToTraining() throws SQLException {
+        SQLException failure = assertThrows(SQLException.class,
+                () -> DriverManager.getConnection(databaseUrl("training"), KEYCLOAK_USERNAME, KEYCLOAK_PASSWORD));
+        assertEquals("42501", failure.getSQLState());
+    }
+
+    private static DataSource dataSource(String database, String username, String password) {
+        return new DriverManagerDataSource(databaseUrl(database), username, password);
+    }
+
+    private static String databaseUrl(String database) {
+        return POSTGRES.getJdbcUrl().replaceFirst("/[^/?]+(?=\\?|$)", "/" + database);
+    }
+
+    private static Path findRepositoryRoot() throws Exception {
+        Path directory = Path.of(System.getProperty("user.dir")).toAbsolutePath();
+        while (directory != null) {
+            if (Files.isRegularFile(directory.resolve("scripts/provision-training-db.sql"))) {
+                return directory;
+            }
+            directory = directory.getParent();
+        }
+        throw new IllegalStateException("Cannot locate scripts/provision-training-db.sql from user.dir");
+    }
+}

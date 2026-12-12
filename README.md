@@ -24,6 +24,33 @@ Las pruebas arrancan cada aplicación en un puerto aleatorio. En los servicios d
 
 Consulta la [guía del entorno](docs/entorno-backend.md) para el diagnóstico inicial del equipo y la [propuesta de arquitectura](docs/architecture/README.md) para límites, contratos y flujos previstos.
 
+## Base de training local
+
+Compose no aprovisiona bases de dominio. Después de iniciar PostgreSQL, crea o verifica la base `training` y el rol propietario dedicado ejecutando desde la raíz:
+
+```sh
+./scripts/provision-training-db.sh
+```
+
+El script es idempotente y mantiene la contraseña y propietario existentes. Si el rol no existe lo crea con LOGIN y sin privilegios administrativos; si un rol existente puede administrar roles o bases, es superusuario, tiene REPLICATION/BYPASSRLS, o una base `training` existente pertenece a otro rol, aborta sin corregirlo automáticamente. Revoca `CONNECT` de `PUBLIC` en `training`, concede conexión al rol de training y comprueba propietario, ACL de `PUBLIC` y que `keycloak`, si existe, no puede conectarse a `training`. No cambia los permisos de conexión de la base `keycloak`. En el contenedor PostgreSQL, establece o rota interactivamente la contraseña del rol sin ponerla en historial ni argumentos:
+
+```sh
+docker compose exec postgres psql -U postgres -d postgres
+```
+
+En el prompt de `psql`, ejecuta literalmente `\password training_service` y responde a sus indicaciones. Para iniciar training en una terminal local, exporta la URL y el usuario y lee la contraseña sin eco:
+
+```sh
+POSTGRES_ADDRESS="$(docker compose port postgres 5432)"
+export TRAINING_DB_URL="jdbc:postgresql://${POSTGRES_ADDRESS}/training"
+export TRAINING_DB_USERNAME=training_service
+IFS= read -rsp 'Contraseña de training: ' TRAINING_DB_PASSWORD; echo
+export TRAINING_DB_PASSWORD
+./mvnw -pl backend/training-service spring-boot:run
+```
+
+Liquibase aplica el changelog propio al iniciar la aplicación. La primera migración crea solamente la tabla `workouts`; la base permanece propiedad del rol `training_service`. La URL, el nombre de usuario y la contraseña son obligatorios; el servicio no usa credenciales de respaldo. La prueba de integración ejecuta PostgreSQL 18.7 real con Testcontainers y comprueba migración repetida, persistencia y aislamiento entre bases. Ejecútala con `./mvnw -pl backend/training-service -am verify` desde un entorno con Docker operativo.
+
 ## PostgreSQL y Keycloak locales
 
 Docker Compose inicia PostgreSQL 18.7 y Keycloak 26.8.2 para desarrollo. Copia `.env.example` a `.env` y define `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD` con valores locales propios. No guardes credenciales reales en Git. Los puertos publicados por defecto son PostgreSQL `127.0.0.1:5432` y la consola de Keycloak `http://127.0.0.1:8180`; puedes cambiar `POSTGRES_PORT` o `KEYCLOAK_PORT` en `.env` para evitar conflictos.
