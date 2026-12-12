@@ -122,22 +122,24 @@ Usaremos los componentes oficiales que necesitemos. Lombok y procesadores de ano
 
 ## 6. Verificación de Docker y Compose
 
-Desde la raíz, comprueba que `docker version` muestra tanto el cliente como el servidor y que `docker compose version` devuelve una versión 2.x. El contexto debe usar un motor Linux.
+Desde la raíz, comprueba que `docker version` muestra tanto el cliente como el servidor y que `docker compose version` devuelve Compose v2 o una versión posterior compatible. El contexto debe usar un motor Linux.
 
 Copia `.env.example` a `.env` y configura allí las credenciales locales. Git ignora `.env`. Los puertos `POSTGRES_PORT` y `KEYCLOAK_PORT` permiten evitar colisiones. El volumen nombrado `postgres_data` conserva la base de Keycloak y los demás datos de esa instancia. Consulta el [arranque reproducible de Compose](../README.md#postgresql-y-keycloak-locales).
 
 ```bash
 docker version
+docker info --format '{{.OSType}}'
 docker compose version
 docker compose config --quiet
 docker compose up -d --wait --wait-timeout 180
 docker compose ps
 docker compose exec -T postgres psql -U postgres -Atc 'SELECT 1'
+curl -fsS "http://$(docker compose port keycloak 8080)/realms/master/.well-known/openid-configuration" > /dev/null
 docker compose down
 ```
 
 En Cloud Linux se verificaron Docker Engine 29.9.2 y Compose 2.40.3. PostgreSQL 18.7 y Keycloak 26.8.2 alcanzaron estado `healthy`. La consulta devolvió `1` y el documento de descubrimiento OIDC de Keycloak respondió HTTP 200.
 
-En un checkout privado de Linux, si PostgreSQL muestra `Permission denied` al cargar `10-init-keycloak.sh`, confirma que el script montado puede leerse desde el contenedor. En Cloud se reprodujo el error con permisos `0700` y se resolvió con `chmod a+r docker/postgres/init-keycloak.sh`. El script lee las credenciales del entorno.
+Antes del primer arranque en Linux comprueba que el contenedor puede leer docker/postgres/init-keycloak.sh. El inicializador solo se ejecuta en un directorio de datos vacío. Si ya falló, conserva el volumen, revisa los roles y bases existentes y utiliza un proyecto Compose nuevo con otros puertos para validar la instalación limpia.
 
 [Docker Engine](https://docs.docker.com/reference/cli/docker/version/) · [Docker Compose](https://docs.docker.com/reference/cli/docker/compose/up/) · [Bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
