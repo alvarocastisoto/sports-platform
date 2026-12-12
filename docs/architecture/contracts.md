@@ -8,6 +8,8 @@ Las operaciones requieren `Authorization: Bearer <JWT>` emitido por el proveedor
 
 Errores con `application/problem+json` (RFC 9457): `type`, `title`, `status`, `detail`, `instance` y `code` estable. No incluir tokens, secretos, SQL ni datos privados ajenos. Códigos HTTP previstos: `400` entrada inválida/paginación incorrecta, `401` token ausente o inválido, `403` operación no permitida, `404` recurso inexistente o no visible para ese sujeto, `409` conflicto de duplicado/invariante y `500` fallo inesperado con detalle genérico.
 
+La [propuesta de importación de Garmin](adr/0004-garmin-integration.md) describe las comprobaciones necesarias sobre el vínculo y la deduplicación ante reintentos. La operación interna aún no está disponible.
+
 ## Sesiones de entrenamiento (training-service)
 
 ### `POST /api/v1/workouts/preview`
