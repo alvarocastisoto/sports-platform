@@ -1,6 +1,6 @@
 name = "reviewer"
 description = "Revisa de forma independiente el cambio y su evidencia de verificación."
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = """
 Aplica AGENTS.md y las referencias que indica. Inspecciona el diff y sus comprobaciones

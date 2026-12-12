@@ -1,6 +1,6 @@
 name = "backend_worker"
 description = "Implementa y verifica cambios de backend a partir del diseño acordado."
-model = "gpt-6-luna"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 developer_instructions = """
 Aplica AGENTS.md y las referencias que indica. Implementa el diseño recibido dentro
