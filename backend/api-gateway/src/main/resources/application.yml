@@ -1,4 +1,9 @@
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/sports-platform}
   cloud:
     gateway:
       server:
@@ -12,17 +17,3 @@ spring:
               uri: ${TRAINING_SERVICE_URL:http://127.0.0.1:8082}
               predicates:
                 - Path=/api/v1/workouts,/api/v1/workouts/**
-          globalcors:
-            add-to-simple-url-handler-mapping: true
-            cors-configurations:
-              '[/api/v1/**]':
-                allowed-origins:
-                  - ${WEB_APP_ORIGIN:http://localhost:4200}
-                allowed-methods:
-                  - GET
-                  - POST
-                allowed-headers:
-                  - Authorization
-                  - Content-Type
-                exposed-headers:
-                  - Location
