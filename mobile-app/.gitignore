@@ -46,3 +46,6 @@ Thumbs.db
 # Proyectos nativos generados por Capacitor
 /android/
 /ios/
+
+/test-results/
+/playwright-report/
