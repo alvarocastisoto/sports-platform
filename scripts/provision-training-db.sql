@@ -63,6 +63,8 @@ $$;
 
 \connect training
 BEGIN;
+-- Reconnecting releases the session lock held in postgres.
+SELECT pg_advisory_xact_lock(71017);
 REVOKE CONNECT ON DATABASE training FROM PUBLIC;
 GRANT CONNECT ON DATABASE training TO training_service;
 
