@@ -1,7 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
-import { IonContent } from '@ionic/angular';
+import { createOutline, chevronDownOutline, addOutline } from 'ionicons/icons';
+import { IonContent, IonIcon } from '@ionic/angular';
 import { Exercise, ExerciseSet, Preview, Workouts } from './workouts';
 
 function newSet(): ExerciseSet {
@@ -18,12 +19,16 @@ function localTime() {
 }
 
 @Component({
-  imports: [FormsModule, IonContent],
+  imports: [FormsModule, IonContent, IonIcon],
+  styleUrl: './training.scss',
   templateUrl: './training.html',
 })
 export class Training {
   private readonly workouts = inject(Workouts);
   private readonly router = inject(Router);
+  protected readonly edit = createOutline;
+  protected readonly down = chevronDownOutline;
+  protected readonly add = addOutline;
   protected exercises = [newExercise()];
   protected date = localTime();
   protected readonly saving = signal(false);
@@ -51,7 +56,9 @@ export class Training {
         first.sets.length === 1 &&
         set.repetitions == null &&
         set.weight == null &&
-        set.rpe == null;
+        set.rpe == null &&
+        set.weightMode === 'TOTAL' &&
+        set.weightUnit === 'kg';
       const combined = empty ? result.exercises : [...this.exercises, ...result.exercises];
       if (combined.length > 100 || !result.exercises.length) {
         this.issues.set([

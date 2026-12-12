@@ -1,150 +1,165 @@
 <ion-content>
   <section class="page">
-    <p class="eyebrow">FUERZA</p>
+    <p class="eyebrow">Entrenar</p>
     <h1>Nuevo entrenamiento</h1>
-    <details>
-      <summary>Introducir por texto</summary>
-      <p>
-        Escribe un ejercicio por línea. Indica series, repeticiones, peso en kg o lb y carga total o
-        por mancuerna.
-      </p>
-      <label
-        >Texto del entrenamiento
-        <textarea
-          [(ngModel)]="text"
-          (ngModelChange)="issues.set([])"
-          rows="3"
-          maxlength="20000"
-          [disabled]="parsing() || saving()"
-          placeholder="Press de banca: 3x8 @ 42,5 kg total RPE 8"
-        ></textarea>
-      </label>
-      <button
-        type="button"
-        class="quiet"
-        (click)="preview()"
-        [disabled]="!text.trim() || parsing() || saving()"
-      >
-        {{ parsing() ? 'Interpretando…' : 'Preparar vista previa' }}
-      </button>
-      @if (issues().length) {
-        <div role="alert">
-          @for (issue of issues(); track $index) {
-            <p>
-              @if (issue.line) {
-                Línea {{ issue.line }} ·
-              }
-              {{ issue.message }}
-            </p>
-          }
-        </div>
-      }
-    </details>
-    @if (text.trim()) {
-      <p>Prepara la vista previa o borra el texto para poder guardar.</p>
-    }
-    @if (reviewing()) {
-      <p role="status">Vista previa editable. Revisa la fecha y cada serie antes de confirmar.</p>
-    }
-    <form #form="ngForm" (ngSubmit)="save(form)" ngNativeValidate>
-      <fieldset [disabled]="saving() || parsing()">
-        <label
-          >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
-        /></label>
-        @for (exercise of exercises; track $index; let i = $index) {
-          <article>
-            <div class="row">
-              <h2>Ejercicio {{ i + 1 }}</h2>
-              @if (exercises.length > 1) {
-                <button type="button" class="quiet" (click)="exercises.splice(i, 1)">
-                  Quitar ejercicio
-                </button>
+    <div class="split">
+      <aside class="stack">
+        <details class="panel">
+          <summary>
+            <ion-icon [icon]="edit" aria-hidden="true" />Introducir por texto<ion-icon
+              [icon]="down"
+              aria-hidden="true"
+            />
+          </summary>
+          <p>
+            Escribe un ejercicio por línea. Indica series, repeticiones, peso en kg o lb y carga
+            total o por mancuerna.
+          </p>
+          <label
+            >Texto del entrenamiento
+            <textarea
+              [(ngModel)]="text"
+              (ngModelChange)="issues.set([])"
+              rows="3"
+              maxlength="20000"
+              [disabled]="parsing() || saving()"
+              placeholder="Press de banca: 3x8 @ 42,5 kg total RPE 8"
+            ></textarea>
+          </label>
+          <button
+            type="button"
+            class="quiet"
+            (click)="preview()"
+            [disabled]="!text.trim() || parsing() || saving()"
+          >
+            {{ parsing() ? 'Interpretando…' : 'Preparar vista previa' }}
+          </button>
+          @if (issues().length) {
+            <div role="alert">
+              @for (issue of issues(); track $index) {
+                <p>
+                  @if (issue.line) {
+                    Línea {{ issue.line }} ·
+                  }
+                  {{ issue.message }}
+                </p>
               }
             </div>
-            <label
-              >Nombre del ejercicio
-              <input
-                name="name-{{ i }}"
-                placeholder="Ej. Press de banca"
-                [(ngModel)]="exercise.exerciseName"
-                maxlength="200"
-                required
-                pattern=".*\S.*"
-              />
-            </label>
-            @for (set of exercise.sets; track $index; let j = $index) {
+          }
+        </details>
+        @if (text.trim()) {
+          <p class="hint">Prepara la vista previa o borra el texto para poder guardar.</p>
+        }
+        @if (reviewing()) {
+          <p role="status">
+            Vista previa editable. Revisa la fecha y cada serie antes de confirmar.
+          </p>
+        }
+      </aside>
+      <form #form="ngForm" (ngSubmit)="save(form)" ngNativeValidate>
+        <fieldset class="stack" [disabled]="saving() || parsing()">
+          <label class="panel date"
+            >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
+          /></label>
+          @for (exercise of exercises; track $index; let i = $index) {
+            <article class="panel">
               <div class="row">
-                <h3>Serie {{ j + 1 }}</h3>
-                @if (exercise.sets.length > 1) {
-                  <button type="button" class="quiet" (click)="exercise.sets.splice(j, 1)">
-                    Quitar serie
+                <h2>Ejercicio {{ i + 1 }}</h2>
+                @if (exercises.length > 1) {
+                  <button type="button" class="link remove" (click)="exercises.splice(i, 1)">
+                    Quitar ejercicio
                   </button>
                 }
               </div>
-              <div class="fields">
-                <label
-                  >Repeticiones<input
-                    name="reps-{{ i }}-{{ j }}"
-                    [(ngModel)]="set.repetitions"
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                /></label>
-                <label
-                  >Peso<input
-                    name="weight-{{ i }}-{{ j }}"
-                    [(ngModel)]="set.weight"
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    required
-                /></label>
-                <label
-                  >Unidad<select name="unit-{{ i }}-{{ j }}" [(ngModel)]="set.weightUnit">
-                    <option>kg</option>
-                    <option>lb</option>
-                  </select></label
-                >
-                <label
-                  >Carga<select name="mode-{{ i }}-{{ j }}" [(ngModel)]="set.weightMode">
-                    <option value="TOTAL">Total</option>
-                    <option value="PER_DUMBBELL">Por mancuerna</option>
-                  </select></label
-                >
-                <label
-                  >RPE opcional<input
-                    name="rpe-{{ i }}-{{ j }}"
-                    [(ngModel)]="set.rpe"
-                    type="number"
-                    min="1"
-                    max="10"
-                    step="0.1"
-                    placeholder="1–10"
-                /></label>
-              </div>
-            }
-            <button type="button" class="quiet" (click)="addSet(exercise)">+ Añadir serie</button>
-          </article>
+              <label
+                >Nombre del ejercicio
+                <input
+                  name="name-{{ i }}"
+                  placeholder="Ej. Press de banca"
+                  [(ngModel)]="exercise.exerciseName"
+                  maxlength="200"
+                  required
+                  pattern=".*\S.*"
+                />
+              </label>
+              @for (set of exercise.sets; track $index; let j = $index) {
+                <div class="row series">
+                  <h3>Serie {{ j + 1 }}</h3>
+                  @if (exercise.sets.length > 1) {
+                    <button type="button" class="link remove" (click)="exercise.sets.splice(j, 1)">
+                      Quitar serie
+                    </button>
+                  }
+                </div>
+                <div class="fields">
+                  <label
+                    >Repeticiones<input
+                      name="reps-{{ i }}-{{ j }}"
+                      [(ngModel)]="set.repetitions"
+                      type="number"
+                      min="1"
+                      step="1"
+                      required
+                  /></label>
+                  <label
+                    >Peso<input
+                      name="weight-{{ i }}-{{ j }}"
+                      [(ngModel)]="set.weight"
+                      type="number"
+                      min="0"
+                      step="0.001"
+                      required
+                  /></label>
+                  <label
+                    >Unidad<select name="unit-{{ i }}-{{ j }}" [(ngModel)]="set.weightUnit">
+                      <option>kg</option>
+                      <option>lb</option>
+                    </select></label
+                  >
+                  <label
+                    >Carga<select name="mode-{{ i }}-{{ j }}" [(ngModel)]="set.weightMode">
+                      <option value="TOTAL">Total</option>
+                      <option value="PER_DUMBBELL">Por mancuerna</option>
+                    </select></label
+                  >
+                  <label
+                    >RPE opcional<input
+                      name="rpe-{{ i }}-{{ j }}"
+                      [(ngModel)]="set.rpe"
+                      type="number"
+                      min="1"
+                      max="10"
+                      step="0.1"
+                      placeholder="1–10"
+                  /></label>
+                </div>
+              }
+              <button type="button" class="link" (click)="addSet(exercise)">
+                <ion-icon [icon]="add" aria-hidden="true" /> Añadir serie
+              </button>
+            </article>
+          }
+          <div class="row actions">
+            <button type="button" class="quiet" (click)="addExercise()">
+              <ion-icon [icon]="add" aria-hidden="true" /> Añadir ejercicio
+            </button>
+            <button type="submit" [disabled]="!!text.trim() || saving() || parsing()">
+              {{
+                saving()
+                  ? 'Guardando…'
+                  : reviewing()
+                    ? 'Confirmar y guardar'
+                    : 'Guardar entrenamiento'
+              }}
+            </button>
+          </div>
+        </fieldset>
+        @if (failed()) {
+          <p role="alert">
+            No se pudo confirmar el registro. Comprueba el historial antes de volver a guardar.
+          </p>
         }
-        <div class="row">
-          <button type="button" class="quiet" (click)="addExercise()">+ Añadir ejercicio</button>
-          <button type="submit" [disabled]="!!text.trim()">
-            {{
-              saving()
-                ? 'Guardando…'
-                : reviewing()
-                  ? 'Confirmar y guardar'
-                  : 'Guardar entrenamiento'
-            }}
-          </button>
-        </div>
-      </fieldset>
-      @if (failed()) {
-        <p role="alert">
-          No se pudo confirmar el registro. Comprueba el historial antes de volver a guardar.
-        </p>
-      }
-    </form>
+      </form>
+    </div>
   </section>
 </ion-content>

@@ -1,0 +1,59 @@
+<ion-content>
+  <section class="page">
+    <p class="eyebrow">Inicio</p>
+    <h1>Diario de fuerza</h1>
+    <div class="split">
+      <div class="stack">
+        <div class="panel cover">
+          <h2>¿Listo para<br />entrenar?</h2>
+          <a class="action" routerLink="/entrenar"
+            ><ion-icon [icon]="add" aria-hidden="true" />Nuevo entrenamiento</a
+          >
+        </div>
+        <div class="panel">
+          <h2>Última sesión</h2>
+          @if (recent()[0]; as last) {
+            <p>{{ last.performedAt | date: 'dd/MM/yyyy · HH:mm' }}</p>
+          }
+          @if (latest(); as session) {
+            <div class="metrics">
+              <span
+                ><strong>{{ session.exercises.length }}</strong
+                >{{ session.exercises.length === 1 ? 'Ejercicio' : 'Ejercicios' }}</span
+              >
+              <span
+                ><strong>{{ sets() }}</strong
+                >{{ sets() === 1 ? 'Serie' : 'Series' }}</span
+              >
+            </div>
+            <a class="link" [routerLink]="['/historial', session.workoutId]"
+              >Consultar detalle <ion-icon [icon]="arrow" aria-hidden="true"
+            /></a>
+          } @else if (busy()) {
+            <p role="status">Cargando tu diario…</p>
+          } @else if (failed()) {
+            <p role="alert">
+              {{
+                recent().length
+                  ? 'No se pudo consultar el detalle.'
+                  : 'No se pudo cargar el diario.'
+              }}
+            </p>
+            <button class="quiet" (click)="ionViewWillEnter()">Reintentar</button>
+          } @else {
+            <p>Registra tu primer entrenamiento para ver el resumen de ejercicios y series.</p>
+          }
+        </div>
+      </div>
+      @if (recent().length) {
+        <aside class="panel">
+          <h2>Sesiones recientes</h2>
+          <app-session-list [items]="recent()" />
+          <a class="link" routerLink="/historial"
+            >Todo el historial <ion-icon [icon]="arrow" aria-hidden="true"
+          /></a>
+        </aside>
+      }
+    </div>
+  </section>
+</ion-content>

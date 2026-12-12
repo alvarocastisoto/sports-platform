@@ -4,7 +4,7 @@ export const routes: Routes = [
   {
     path: 'inicio',
     title: 'Inicio',
-    loadComponent: () => import('./section-page').then((m) => m.SectionPage),
+    loadComponent: () => import('./section-page').then((m) => m.Home),
   },
   {
     path: 'entrenar',
@@ -24,8 +24,7 @@ export const routes: Routes = [
   {
     path: 'progreso',
     title: 'Progreso',
-    loadComponent: () => import('./section-page').then((m) => m.SectionPage),
-    data: { message: 'Las estadísticas todavía no están disponibles.' },
+    loadComponent: () => import('./section-page').then((m) => m.Progress),
   },
   { path: '', pathMatch: 'full', redirectTo: 'inicio' },
   { path: '**', redirectTo: 'inicio' },
