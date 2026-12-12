@@ -14,4 +14,12 @@ curl -i -X OPTIONS http://127.0.0.1:8080/api/v1/workouts \
 
 Para el primer comando, curl solicita la contraseña de desarrollo generada al arrancar Spring Boot. Sin autenticar, el gateway devuelve HTTP 401. Espera HTTP 404 para la ruta desconocida autenticada y HTTP 200 para el preflight autorizado. Configura `WEB_APP_ORIGIN` con el origen exacto del frontend cuando uses otro host o puerto. CORS permite preflight para GET y POST desde ese origen. El flujo de escritura autenticado mediante OIDC se verifica al integrar KAN-18 y KAN-19.
 
-`./mvnw -pl backend/api-gateway verify` comprueba ambas rutas con servidores HTTP locales de prueba, el 404 y CORS. Cuando los servicios expongan sus operaciones, usa el mismo prefijo en el gateway, por ejemplo `curl -i --user user http://127.0.0.1:8080/api/v1/users/me`.
+Para probar el reenvío sin depender de un controlador de negocio, deja libre el puerto 8082. Ejecuta cada comando en una terminal distinta desde la raíz con Node y JDK 25 disponibles.
+
+```bash
+node -e "require('node:http').createServer((req,res)=>res.end(req.method+' '+req.url)).listen(8082,'127.0.0.1')"
+./mvnw -pl backend/api-gateway spring-boot:run
+curl -i --user user 'http://127.0.0.1:8080/api/v1/workouts?limit=20'
+```
+
+Usa la contraseña temporal del gateway. Espera HTTP 200 y `GET /api/v1/workouts?limit=20`. Detén los dos procesos con Ctrl+C. La prueba `./mvnw -pl backend/api-gateway verify` comprueba ambas rutas con servidores HTTP locales, el 404 y CORS.
