@@ -8,7 +8,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 import java.util.UUID;
 
@@ -23,7 +22,7 @@ class WorkoutController {
     @PostMapping
     ResponseEntity<WorkoutDetail> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateWorkout request) {
         WorkoutDetail created = service.create(jwt.getSubject(), request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.workoutId()).toUri();
+        URI location = URI.create("/api/v1/workouts/" + created.workoutId());
         return ResponseEntity.created(location).body(created);
     }
 
@@ -42,4 +41,3 @@ class WorkoutController {
 
     private static ResponseStatusException badRequest() { return new ResponseStatusException(HttpStatus.BAD_REQUEST); }
 }
-

@@ -10,4 +10,3 @@ class WorkoutJdbcConfiguration {
     @Bean
     JdbcClient workoutJdbcClient(DataSource dataSource) { return JdbcClient.create(dataSource); }
 }
-

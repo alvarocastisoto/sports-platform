@@ -45,7 +45,7 @@ class WorkoutApiIntegrationTest {
                 """;
         String id = mvc.perform(post("/api/v1/workouts").with(jwt().jwt(token -> token.subject("owner-a"))).with(csrf())
                         .contentType("application/json").content(request))
-                .andExpect(status().isCreated()).andExpect(header().exists("Location"))
+                .andExpect(status().isCreated()).andExpect(header().string("Location", org.hamcrest.Matchers.startsWith("/api/v1/workouts/")))
                 .andExpect(jsonPath("$.exercises[0].sets[0].weight").value(12.375)).andReturn()
                 .getResponse().getContentAsString();
         String workoutId = new com.fasterxml.jackson.databind.ObjectMapper().readTree(id).get("workoutId").asText();

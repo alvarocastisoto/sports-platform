@@ -23,4 +23,3 @@ class WorkoutProblemHandler {
         return problem;
     }
 }
-
