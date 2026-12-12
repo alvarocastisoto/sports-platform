@@ -2,3 +2,4 @@ mvnw text eol=lf
 mvnw.cmd text eol=crlf
 
 docker/postgres/init-keycloak.sh text eol=lf
+scripts/provision-training-db.sh text eol=lf
