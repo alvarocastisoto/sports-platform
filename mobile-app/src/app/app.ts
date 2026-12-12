@@ -1,3 +1,5 @@
+import { App as NativeApp } from '@capacitor/app';
+import { androidLocal } from './android-local';
 import {
   homeOutline,
   barbellOutline,
@@ -6,10 +8,10 @@ import {
   logOutOutline,
   arrowForwardOutline,
 } from 'ionicons/icons';
-import { Component, inject } from '@angular/core';
+import { Component, inject, viewChild } from '@angular/core';
 import { Session } from './session';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-import { IonApp, IonIcon, IonRouterOutlet } from '@ionic/angular';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { IonApp, IonIcon, IonRouterOutlet, Platform } from '@ionic/angular';
 
 @Component({
   imports: [IonApp, IonIcon, IonRouterOutlet, RouterLink, RouterLinkActive],
@@ -19,6 +21,24 @@ import { IonApp, IonIcon, IonRouterOutlet } from '@ionic/angular';
 })
 export class App {
   protected readonly session = inject(Session);
+  private readonly outlet = viewChild(IonRouterOutlet);
+
+  constructor() {
+    if (androidLocal) {
+      const router = inject(Router);
+      inject(Platform).backButton.subscribeWithPriority(1, async () => {
+        const outlet = this.outlet();
+        if (outlet?.canGoBack()) {
+          await outlet.pop();
+        } else if (this.session.signedIn() && router.url !== '/inicio') {
+          await router.navigateByUrl('/inicio', { replaceUrl: true });
+        } else {
+          await NativeApp.minimizeApp();
+        }
+      });
+    }
+  }
+
   protected readonly logoutIcon = logOutOutline;
   protected readonly arrow = arrowForwardOutline;
   protected readonly sections = [

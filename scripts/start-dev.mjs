@@ -215,6 +215,7 @@ try {
   await ready('http://127.0.0.1:8082/actuator/health');
   service('api-gateway', java, 8080, {
     TRAINING_SERVICE_URL: 'http://127.0.0.1:8082', WEB_APP_ORIGIN: appUrl,
+    ANDROID_DEV_CORS_ENABLED: String(process.argv.includes('--android')),
   });
   await ready('http://127.0.0.1:8080/actuator/health');
   launch('frontend', process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'serve', '--host', 'localhost', '--port', '4200'],

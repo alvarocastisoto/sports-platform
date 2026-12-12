@@ -33,6 +33,36 @@
       ]
     },
     {
+      "clientId": "sports-platform-android",
+      "name": "Sports Platform Android",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": ["com.sportsplatform.mobile://auth/callback"],
+      "webOrigins": ["https://localhost"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "com.sportsplatform.mobile://auth/logout"
+      },
+      "protocolMappers": [
+        {
+          "name": "sports-platform-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "sports-platform-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "sports-platform-api",
       "enabled": true,
       "bearerOnly": true,

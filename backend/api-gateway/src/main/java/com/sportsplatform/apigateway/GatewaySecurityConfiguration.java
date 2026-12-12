@@ -48,9 +48,13 @@ class GatewaySecurityConfiguration {
 
     @Bean
     SecurityWebFilterChain gatewaySecurity(ServerHttpSecurity http,
-            @Value("${WEB_APP_ORIGIN:http://localhost:4200}") String webOrigin) {
+            @Value("${WEB_APP_ORIGIN:http://localhost:4200}") String webOrigin,
+            @Value("${ANDROID_DEV_CORS_ENABLED:false}") boolean androidDevCorsEnabled) {
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(webOrigin));
+        if (androidDevCorsEnabled) {
+            cors.addAllowedOrigin("https://localhost");
+        }
         cors.setAllowedMethods(List.of("GET", "POST"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setExposedHeaders(List.of("Location"));
