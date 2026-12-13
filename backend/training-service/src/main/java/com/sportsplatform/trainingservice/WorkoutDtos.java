@@ -30,7 +30,7 @@ enum WeightUnit { kg, lb }
 enum WeightMode { TOTAL, PER_DUMBBELL }
 record WorkoutPage(List<WorkoutSummary> items, String nextCursor) { }
 record WorkoutSummary(UUID workoutId, OffsetDateTime performedAt) { }
-record WorkoutDetail(UUID workoutId, OffsetDateTime performedAt, List<ExerciseDetail> exercises) { }
+record WorkoutDetail(UUID workoutId, @Positive long revision, OffsetDateTime performedAt, List<ExerciseDetail> exercises) { }
 record ExerciseDetail(UUID exerciseId, String exerciseName, List<SetDetail> sets) { }
 record SetDetail(int repetitions, BigDecimal weight, WeightUnit weightUnit, WeightMode weightMode, BigDecimal rpe) { }
 record PreviewTextRequest(@NotNull @Size(max = 20000) String text) { }

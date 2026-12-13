@@ -59,6 +59,32 @@ class WorkoutController {
         return service.list(jwt.getSubject(), limit, cursor);
     }
 
+    @PutMapping("/{workoutId}")
+    @ApiResponse(responseCode = "200", description = "Sesión reemplazada con la nueva revisión", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Sesión o ejercicio no disponible", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Revisión obsoleta (WORKOUT_REVISION_CONFLICT)", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    WorkoutDetail update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID workoutId,
+                         @Parameter(schema = @Schema(minimum = "1")) @RequestParam long revision,
+                         @Valid @RequestBody CreateWorkout request) {
+        if (revision < 1) throw badRequest();
+        return service.update(jwt.getSubject(), workoutId, revision, request);
+    }
+
+    @DeleteMapping("/{workoutId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponse(responseCode = "204", description = "Sesión eliminada", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Sesión inexistente o ajena", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Revisión obsoleta (WORKOUT_REVISION_CONFLICT)", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID workoutId,
+                @Parameter(schema = @Schema(minimum = "1")) @RequestParam long revision) {
+        if (revision < 1) throw badRequest();
+        service.delete(jwt.getSubject(), workoutId, revision);
+    }
+
     @GetMapping("/{workoutId}")
     @ApiResponse(responseCode = "200", description = "Detalle de la sesión propia", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "404", description = "Sesión inexistente o ajena", content = @Content(

@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -47,9 +48,62 @@ class WorkoutService {
                 .param("at", request.performedAt())
                 .update();
 
+        return saveExercises(owner, id, request, List.of());
+    }
+
+    @Transactional
+    WorkoutDetail update(String owner, UUID id, long revision, CreateWorkout request) {
+        int changed = jdbc.sql("""
+                        UPDATE workouts SET performed_at = :at, revision = revision + 1
+                        WHERE id = :id AND owner = :owner AND revision = :revision
+                        """)
+                .param("id", id).param("owner", owner).param("revision", revision)
+                .param("at", request.performedAt()).update();
+        if (changed == 0) throw writeFailure(owner, id);
+
+        List<ExerciseLink> previous = jdbc.sql("""
+                        DELETE FROM workout_exercises WHERE workout_id = :id
+                        RETURNING exercise_id, exercise_name
+                        """)
+                .param("id", id)
+                .query((rs, row) -> new ExerciseLink(rs.getObject("exercise_id", UUID.class),
+                        rs.getString("exercise_name")))
+                .list();
+        return saveExercises(owner, id, request, previous);
+    }
+
+    @Transactional
+    void delete(String owner, UUID id, long revision) {
+        int deleted = jdbc.sql("""
+                        WITH removed AS (
+                            DELETE FROM workouts
+                            WHERE id = :id AND owner = :owner AND revision = :revision
+                            RETURNING id, revision
+                        )
+                        INSERT INTO workout_deletions(workout_id, revision)
+                        SELECT id, revision + 1 FROM removed
+                        """)
+                .param("id", id).param("owner", owner).param("revision", revision).update();
+        if (deleted == 0) throw writeFailure(owner, id);
+    }
+
+    private ResponseStatusException writeFailure(String owner, UUID id) {
+        boolean owned = jdbc.sql("SELECT EXISTS (SELECT 1 FROM workouts WHERE id = :id AND owner = :owner)")
+                .param("id", id).param("owner", owner).query(Boolean.class).single();
+        if (!owned) return new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return new ResponseStatusException(HttpStatus.CONFLICT, "WORKOUT_REVISION_CONFLICT");
+    }
+
+    private record ExerciseLink(UUID exerciseId, String name) { }
+
+    private WorkoutDetail saveExercises(String owner, UUID id, CreateWorkout request, List<ExerciseLink> previous) {
+        var remaining = new ArrayList<>(previous);
         for (int exercisePosition = 0; exercisePosition < request.exercises().size(); exercisePosition++) {
             ExerciseInput exercise = request.exercises().get(exercisePosition);
-            insertExercise(id, exercisePosition, exercise, catalog.resolve(owner, exercise));
+            // Consume each historical link once so duplicates still require catalog validation.
+            boolean preserved = remaining.remove(new ExerciseLink(exercise.exerciseId(), exercise.exerciseName()));
+            UUID exerciseId = preserved ? exercise.exerciseId() : catalog.resolve(owner, exercise);
+            insertExercise(id, exercisePosition, exercise, exerciseId);
             for (int setPosition = 0; setPosition < exercise.sets().size(); setPosition++) {
                 insertSet(id, exercisePosition, setPosition, exercise.sets().get(setPosition));
             }
@@ -69,16 +123,15 @@ class WorkoutService {
         return new WorkoutPage(rows, nextCursor);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     WorkoutDetail get(String owner, UUID id) {
-        List<WorkoutSummary> workouts = jdbc.sql(WORKOUT_COLUMNS + "WHERE id = :id AND owner = :owner")
+        record Header(long revision, OffsetDateTime performedAt) { }
+        Header workout = jdbc.sql("SELECT revision, performed_at FROM workouts WHERE id = :id AND owner = :owner")
                 .param("id", id)
                 .param("owner", owner)
-                .query(SUMMARY_MAPPER)
-                .list();
-        if (workouts.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+                .query((rs, row) -> new Header(rs.getLong("revision"), rs.getObject("performed_at", OffsetDateTime.class)))
+                .optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         List<ExerciseDetail> exercises = jdbc.sql("""
                         SELECT position, exercise_id, exercise_name
@@ -92,8 +145,7 @@ class WorkoutService {
                         findSets(id, rs.getInt("position"))))
                 .list();
 
-        WorkoutSummary workout = workouts.getFirst();
-        return new WorkoutDetail(workout.workoutId(), workout.performedAt(), exercises);
+        return new WorkoutDetail(id, workout.revision(), workout.performedAt(), exercises);
     }
 
     private void insertExercise(UUID workoutId, int position, ExerciseInput exercise, UUID exerciseId) {

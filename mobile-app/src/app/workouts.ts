@@ -37,6 +37,7 @@ export interface Summary {
 }
 
 export interface Workout extends Summary {
+  revision: number;
   exercises: Exercise[];
 }
 
@@ -45,13 +46,51 @@ export interface HistoryPage {
   nextCursor: string | null;
 }
 
+export class WorkoutError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super('Petición rechazada');
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class Workouts {
   private readonly session = inject(Session);
   private readonly url = '/api/v1/workouts';
 
+  private readonly pendingWrites = new Set<Promise<unknown>>();
+
+  private async trackWrite<T>(write: Promise<T>) {
+    this.pendingWrites.add(write);
+    try {
+      return await write;
+    } finally {
+      this.pendingWrites.delete(write);
+    }
+  }
+
   create(performedAt: string, exercises: Exercise[]) {
-    return this.request<Workout>('', JSON.stringify({ performedAt, exercises }));
+    return this.trackWrite(this.request<Workout>('', JSON.stringify({ performedAt, exercises })));
+  }
+
+  update(workout: Workout, performedAt: string, exercises: Exercise[]) {
+    return this.trackWrite(
+      this.request<Workout>(
+        this.versionedPath(workout),
+        JSON.stringify({ performedAt, exercises }),
+        'PUT',
+      ),
+    );
+  }
+
+  async remove(workout: Workout) {
+    await this.trackWrite(this.send(this.versionedPath(workout), undefined, 'DELETE'));
+  }
+
+  private versionedPath(workout: Workout) {
+    return '/' + encodeURIComponent(workout.workoutId) + '?revision=' + workout.revision;
   }
 
   searchCatalog(query: string) {
@@ -66,19 +105,26 @@ export class Workouts {
     return this.request<Preview>('/preview', JSON.stringify({ text }));
   }
 
-  list(cursor?: string) {
+  async list(cursor?: string) {
+    await Promise.allSettled(this.pendingWrites);
     return this.request<HistoryPage>(cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
   }
 
-  detail(id: string) {
+  async detail(id: string) {
+    await Promise.allSettled(this.pendingWrites);
     return this.request<Workout>('/' + encodeURIComponent(id));
   }
 
-  private async request<T>(path: string, body?: string): Promise<T> {
+  private async request<T>(path: string, body?: string, method?: string): Promise<T> {
+    const response = await this.send(path, body, method);
+    return response.json();
+  }
+
+  private async send(path: string, body?: string, method = body ? 'POST' : 'GET') {
     const headers = new Headers({ Authorization: 'Bearer ' + (await this.session.accessToken()) });
     if (body) headers.set('Content-Type', 'application/json');
     const response = await fetch(this.url + path, {
-      method: body ? 'POST' : 'GET',
+      method,
       body,
       headers,
       cache: 'no-store',
@@ -86,7 +132,10 @@ export class Workouts {
       signal: AbortSignal.timeout(15000),
     });
     if (response.status === 401) this.session.signedIn.set(false);
-    if (!response.ok) throw new Error('Petición rechazada');
-    return response.json();
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null);
+      throw new WorkoutError(response.status, problem?.code);
+    }
+    return response;
   }
 }
