@@ -38,8 +38,8 @@ final class SummaryWindow {
     }
 
     void add(UUID id, Instant at, Exercise[] exercises) {
-        LocalDate date = at.atZone(zone).toLocalDate();
-        while (!date.isBefore(periods.get(index).to)) {
+        // Some historical DST overlaps cross midnight and repeat part of the previous date.
+        while (!at.isBefore(periods.get(index).to.atStartOfDay(zone).toInstant())) {
             index++;
         }
         Bucket period = periods.get(index);

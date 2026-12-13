@@ -96,6 +96,18 @@ class SummaryWindowTest {
         assertThat(periods.getLast().sessionProgress()).isNull();
     }
 
+    @Test
+    void assignsByInstantWhenTheClockFallsBackAcrossTheStartOfAMonth() {
+        var window = new SummaryWindow(LocalDate.parse("2009-10-01"), LocalDate.parse("2009-12-01"),
+                ZoneId.of("America/St_Johns"), "month", START);
+        window.add(FIRST, Instant.parse("2009-11-01T02:29:59Z"), exercise(set(1, 50, null)));
+        window.add(SECOND, Instant.parse("2009-11-01T02:45:00Z"), exercise(set(1, 50, null)));
+        var summary = window.result();
+        assertThat(summary.periods()).extracting(Summary.Period::sessions).containsExactly(1, 1);
+        assertThat(summary.personalRecords().getFirst().loadRecord().workoutId()).isEqualTo(FIRST);
+        assertThat(summary.personalRecords().getFirst().bestSingle().workoutId()).isEqualTo(FIRST);
+    }
+
     private static SummaryWindow window(String from, String to, String bucket) {
         return new SummaryWindow(LocalDate.parse(from), LocalDate.parse(to), ZoneId.of("UTC"),
                 bucket, Instant.parse("2026-06-01T00:00:00Z"));
