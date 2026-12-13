@@ -85,7 +85,7 @@ class GatewayRoutesTest {
     @Test
     void acceptsPreflightOnlyForTheConfiguredOrigin() throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            var allowed = send(client, preflight(WEB_ORIGIN, "/api/v1/workouts", "POST"));
+            var allowed = send(client, preflight(WEB_ORIGIN));
             assertEquals(200, allowed.statusCode());
             assertEquals(WEB_ORIGIN, allowed.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
 
@@ -94,7 +94,7 @@ class GatewayRoutesTest {
             assertEquals(WEB_ORIGIN, profile.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
             assertEquals(403, send(client, preflight(WEB_ORIGIN, "/api/v1/workouts", "PUT")).statusCode());
             assertEquals(403, send(client, preflight("https://another.example", "/api/v1/users/me", "PUT")).statusCode());
-            var rejected = send(client, preflight("https://another.example", "/api/v1/workouts", "POST"));
+            var rejected = send(client, preflight("https://another.example"));
             assertEquals(403, rejected.statusCode());
             assertEquals(0, rejected.headers().allValues("Access-Control-Allow-Origin").size());
         }
