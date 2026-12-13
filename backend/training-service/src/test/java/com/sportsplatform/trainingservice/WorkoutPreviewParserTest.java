@@ -173,6 +173,7 @@ class WorkoutPreviewParserTest {
             "Press 10/8 con 80 kg total y", "Press 3x840 kg y 10/8 con 80 kg total",
             "Press 3x80 kg total", "Press 10/8 con 80 kg y Remo 8 con 20 kg total",
             "Press 10/8 con 80 kg total, Remo 8 con 20 kg total", "Press 10/8 3x8 60 kg total",
+            "Press banca 10 8 6 con 80 kg total", "Remo 10 8/6 con 20 kg total",
             "Press - 8 con 20 kg total", "8 2x10 40 kg total", "Press x 8 con 20 kg total",
             "Press -3x8 2x10 40 kg total", "Press 10/8: 2x10 @ 40 kg total",
             "Press 8 con 20 kg total por mancuerna", "Press 8 con 20 kg total 8",
@@ -219,6 +220,16 @@ class WorkoutPreviewParserTest {
         assertEquals(List.of("Remo"), preview.exercises().stream().map(ExerciseInput::exerciseName).toList());
         assertEquals(1, preview.issues().size());
         assertEquals(1, preview.issues().getFirst().line());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Prensa 45 grados 3x10 60 kg total", "Remo 2 3x10 60 kg total",
+            "Elevaciones en Y: 3x10 @ 60 kg total", "Press X: 3x10 @ 60 kg total"})
+    void preservesCatalogNamesBeforeAnUnambiguousSetMarker(String text) {
+        WorkoutPreview preview = parser.parse(text);
+        assertEquals(List.of(), preview.issues());
+        assertEquals(text.substring(0, text.indexOf(" 3x10")).replace(":", ""),
+                preview.exercises().getFirst().exerciseName());
     }
 
     private String onlyIssue(String text) {

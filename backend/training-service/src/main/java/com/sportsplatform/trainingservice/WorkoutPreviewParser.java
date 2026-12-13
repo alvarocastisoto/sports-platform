@@ -19,9 +19,11 @@ final class WorkoutPreviewParser {
     private static final String MISSING_MODE = "Falta indicar si el peso es total o por mancuerna.";
     private static final String INVALID_FORMAT =
             "La línea contiene un dato inválido o texto adicional; revisa el formato completo.";
-    private static final Pattern FIRST_NUMBER = Pattern.compile("\\s+(?=[+-]?[.,]?\\d)");
+    private static final Pattern SET_START = Pattern.compile(
+            "(?i)\\s+(?=[+-]?[.,]?\\d+\\s*(?:[x×/]|con\\b))");
     private static final Pattern MISPLACED_DATA = Pattern.compile(
-            "(?i)@|\\d\\s*[x×/]|\\b(?:kg|lb|rpe)\\b|\\d(?:kg|lb)\\b|\\b(?:x|y)$|[×/+−-]$");
+            "(?i)@|\\d\\s*[x×/]|\\b(?:kg|lb|rpe)\\b|\\d(?:kg|lb)\\b");
+    private static final Pattern INCOMPLETE_PREFIX = Pattern.compile("(?i)\\b(?:x|y)$|[×/+−-]$|\\d[.,]$");
     private static final Pattern PER_SIDE = Pattern.compile("(?i)\\bpor\\s+lado\\b");
     private static final Pattern UNIT = Pattern.compile("(?i)(?:kg|lb)\\b");
     private static final Pattern GROUP_SEPARATOR = Pattern.compile("(?i)\\s+y\\s+");
@@ -77,16 +79,17 @@ final class WorkoutPreviewParser {
             return ParseResult.issue("El peso por lado es ambiguo. Indica el peso total real con su unidad.");
         }
         int colon = expression.indexOf(':');
-        Matcher number = FIRST_NUMBER.matcher(expression);
-        if (colon < 0 && !number.find()) {
+        Matcher start = SET_START.matcher(expression);
+        if (colon < 0 && !start.find()) {
             return ParseResult.issue("Indica el nombre, las repeticiones y la carga, por ejemplo Remo 3x8 con 40 kg total.");
         }
-        int boundary = colon >= 0 ? colon : number.start();
+        int boundary = colon >= 0 ? colon : start.start();
         String name = expression.substring(0, boundary).strip();
         if (name.isEmpty() || name.length() > MAX_NAME_LENGTH) {
             return ParseResult.issue("El nombre del ejercicio debe tener entre 1 y 200 caracteres.");
         }
-        if (name.codePoints().noneMatch(Character::isLetter) || MISPLACED_DATA.matcher(name).find()) {
+        if (name.codePoints().noneMatch(Character::isLetter) || MISPLACED_DATA.matcher(name).find()
+                || (colon < 0 && INCOMPLETE_PREFIX.matcher(name).find())) {
             return ParseResult.issue(INVALID_FORMAT);
         }
 
@@ -109,6 +112,11 @@ final class WorkoutPreviewParser {
                 return ParseResult.issue("Falta indicar kg o lb; la unidad no se presupone.");
             }
             return ParseResult.issue(INVALID_FORMAT);
+        }
+        // Un número suelto antes de una lista podría ser otra repetición sin separador.
+        if (colon < 0 && Character.isDigit(name.charAt(name.length() - 1))
+                && (matches.getFirst().pattern() == SHORTHAND || matches.getFirst().group("series") == null)) {
+            return ParseResult.issue("Separa las repeticiones con / o delimita el nombre con dos puntos.");
         }
         return expand(name, matches);
     }

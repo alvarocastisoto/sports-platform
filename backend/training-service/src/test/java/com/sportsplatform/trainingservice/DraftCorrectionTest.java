@@ -27,6 +27,7 @@ class DraftCorrectionTest {
             "Corrige ejercicio 1 serie 101 a 9 reps", "Corrige ejercicio 1 serie 1 a 0 reps",
             "Corrige ejercicio 1 serie 1 a 2147483648 reps", "Corrige ejercicio 1 serie 1 a 12",
             "Corrige ejercicio 1 serie 1 a 12.1234 kg", "Cambia ejercicio 1 serie 1 a 12 kg por lado",
+            "Cambia ejercicio 1 por Remo y cambia el peso", "Cambia ejercicio 1 por Curl y corrige la carga",
             "Corrige ejercicio 1 por Remo; Press 3x8 con 10 kg total",
             "Cambia ejercicio 1 por Remo\nCambia ejercicio 2 por Curl"
     })

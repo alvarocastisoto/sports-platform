@@ -13,6 +13,8 @@ record DraftCorrection(int exerciseNumber, Integer setNumber, String exerciseNam
     private static final Pattern TARGET = Pattern.compile(
             "(?iu)(?:cambia|corrige) (?:el )?ejercicio ([1-9]\\d{0,2})(?:,? (?:la )?serie ([1-9]\\d{0,2}))? (?:a|por) (.+)");
     private static final Pattern NAME = Pattern.compile("(?iu)[\\p{L}][\\p{L}\\p{M} ()'/-]{0,199}");
+    private static final Pattern EXTRA_DATA = Pattern.compile(
+            "(?iu)\\b(?:kg|lb|reps|repeticiones|serie|rpe|cambia|corrige)\\b");
     private static final Pattern REPS = Pattern.compile("(?iu)([1-9]\\d{0,9}) (?:reps|repeticiones|repetición)");
     private static final Pattern LOAD = Pattern.compile("(?i)(\\d{1,7}(?:[.,]\\d{1,3})?) *(kg|lb)");
 
@@ -22,14 +24,14 @@ record DraftCorrection(int exerciseNumber, Integer setNumber, String exerciseNam
 
     static WorkoutPreview parse(String text) {
         String command = text.strip();
-        if (command.length() > 300 || command.matches("(?s).*\\R.*")) return invalid();
+        if (text.length() > 300 || text.matches("(?s).*\\R.*")) return invalid();
         var target = TARGET.matcher(command.replaceAll("(?U)\\s+", " ").replaceFirst("\\.$", ""));
         if (!target.matches()) return invalid();
         int exercise = Integer.parseInt(target.group(1));
         if (exercise > 100) return invalid();
         String value = target.group(3);
         if (target.group(2) == null) {
-            if (!NAME.matcher(value).matches() || value.matches("(?iu).*(?:^| )(kg|lb|reps|repeticiones|serie|rpe)\\b.*")) {
+            if (!NAME.matcher(value).matches() || EXTRA_DATA.matcher(value).find()) {
                 return invalid();
             }
             return preview(new DraftCorrection(exercise, null, value, null, null, null, null));
