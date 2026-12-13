@@ -22,7 +22,7 @@ class WorkoutControllerTest {
         WorkoutService service = mock(WorkoutService.class);
         WorkoutController controller = new WorkoutController(service, new WorkoutPreviewParser());
         UUID workoutId = UUID.randomUUID();
-        WorkoutDetail workout = new WorkoutDetail(workoutId, OffsetDateTime.parse("2026-12-08T10:15:00Z"), List.of());
+        WorkoutDetail workout = new WorkoutDetail(workoutId, 1, OffsetDateTime.parse("2026-12-08T10:15:00Z"), List.of());
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
                 .subject("opaque-owner")

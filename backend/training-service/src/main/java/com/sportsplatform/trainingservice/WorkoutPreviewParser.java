@@ -87,7 +87,7 @@ final class WorkoutPreviewParser {
         for (int index = 0; index < series; index++) {
             sets.add(new SetInput(repetitions, weight, unit, mode, rpe));
         }
-        return ParseResult.exercise(new ExerciseInput(name, List.copyOf(sets)));
+        return ParseResult.exercise(new ExerciseInput(null, name, List.copyOf(sets)));
     }
 
     private String diagnose(String line) {

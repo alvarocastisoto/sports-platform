@@ -28,6 +28,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayRoutesTest {
@@ -63,6 +64,11 @@ class GatewayRoutesTest {
             assertEquals(200, profile.statusCode());
             assertEquals("user GET /api/v1/users/me bearer=true", profile.body());
 
+            var updated = send(client, authenticatedRequest("/api/v1/users/me")
+                    .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString("{}")));
+            assertEquals(200, updated.statusCode());
+            assertEquals("user PUT /api/v1/users/me bearer=true", updated.body());
+
             var history = send(client, authenticatedRequest("/api/v1/workouts?limit=20").GET());
             assertEquals(200, history.statusCode());
             assertEquals("training GET /api/v1/workouts?limit=20 bearer=true", history.body());
@@ -83,17 +89,51 @@ class GatewayRoutesTest {
             assertEquals(200, allowed.statusCode());
             assertEquals(WEB_ORIGIN, allowed.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
 
+            var android = send(client, preflight("https://localhost"));
+            assertEquals(403, android.statusCode());
+            assertTrue(android.headers().allValues("Access-Control-Allow-Origin").isEmpty());
+
+            var profile = send(client, preflight(WEB_ORIGIN, "/api/v1/users/me", "PUT"));
+            assertEquals(200, profile.statusCode());
+            assertEquals(WEB_ORIGIN, profile.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+            assertEquals(403, send(client, preflight(WEB_ORIGIN, "/api/v1/workouts", "PUT")).statusCode());
+            assertEquals(403, send(client, preflight("https://another.example", "/api/v1/users/me", "PUT")).statusCode());
             var rejected = send(client, preflight("https://another.example"));
             assertEquals(403, rejected.statusCode());
             assertEquals(0, rejected.headers().allValues("Access-Control-Allow-Origin").size());
         }
     }
 
+    @Test
+    void allowsWritesOnlyForCatalogAndWorkoutIds() throws Exception {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            for (String method : List.of("PUT", "DELETE")) {
+                var catalogWrite = send(client,
+                        preflight(WEB_ORIGIN, "/api/v1/workouts/catalog/exercise-id", method));
+                assertEquals(200, catalogWrite.statusCode());
+                assertTrue(catalogWrite.headers().firstValue("Access-Control-Allow-Methods").orElseThrow()
+                        .contains(method));
+
+                String detail = "/api/v1/workouts/" + java.util.UUID.randomUUID() + "?revision=1";
+                assertEquals(200, send(client, preflight(WEB_ORIGIN, detail, method)).statusCode());
+                assertEquals(403, send(client, preflight("https://another.example", detail, method)).statusCode());
+                for (String path : List.of("/api/v1/workouts/existing-id", "/api/v1/workouts/preview",
+                        "/api/v1/workouts", "/api/v1/users/" + java.util.UUID.randomUUID())) {
+                    assertEquals(403, send(client, preflight(WEB_ORIGIN, path, method)).statusCode());
+                }
+            }
+        }
+    }
+
     private HttpRequest.Builder preflight(String origin) {
-        return request("/api/v1/workouts")
+        return preflight(origin, "/api/v1/workouts", "POST");
+    }
+
+    private HttpRequest.Builder preflight(String origin, String path, String method) {
+        return request(path)
                 .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
                 .header("Origin", origin)
-                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Method", method)
                 .header("Access-Control-Request-Headers", "Authorization, Content-Type");
     }
 

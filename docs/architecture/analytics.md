@@ -4,7 +4,9 @@ KAN-9 define las medidas que podrá publicar analytics-service. La aplicación t
 
 ## Fuerza
 
-La unidad de comparación es el par formado por el nombre del ejercicio y la modalidad de carga. Hasta disponer de catálogo, comparar nombres tras recortar espacios exteriores, conservando acentos y mayúsculas. No inferir sinónimos, lateralidad ni el número de mancuernas.
+Dentro de cada usuario, comparar por `exerciseId` y modalidad de carga. El UUID identifica una variante concreta y permanece estable tras editar o retirar el ejercicio. Mostrar el `exerciseName` guardado en cada sesión. La [normalización del catálogo](contracts.md#catálogo-privado-de-ejercicios-training-service) se aplica en training al registrar la sesión. No volver a resolver alias en analytics ni fusionar UUID por similitud de nombre.
+
+Para el histórico sin UUID y los nombres libres o ambiguos, mantener una serie separada por nombre recortado y modalidad, conservando acentos y mayúsculas. No inferir sinónimos, lateralidad ni el número de mancuernas.
 
 - Convertir libras a kilogramos multiplicando por 0,45359237. Calcular con decimales y redondear únicamente al presentar el resultado.
 - Para `TOTAL`, sumar repeticiones por carga en kg de cada serie. Es volumen de carga externa en kg·repetición. Para `PER_DUMBBELL` publicar el mismo cálculo por mancuerna en otra serie. No duplicar el peso ni mezclar modalidades.

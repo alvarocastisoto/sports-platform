@@ -127,3 +127,41 @@ databaseChangeLog:
               - column:
                   name: id
                   descending: true
+  - changeSet:
+      id: 0003-create-exercise-catalog
+      author: sports-platform
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE exercise_catalog (
+                  id UUID PRIMARY KEY,
+                  owner TEXT NOT NULL,
+                  name TEXT NOT NULL,
+                  variant TEXT NOT NULL,
+                  equipment TEXT NOT NULL,
+                  normalized_name TEXT NOT NULL,
+                  normalized_variant TEXT NOT NULL,
+                  normalized_equipment TEXT NOT NULL,
+                  active BOOLEAN NOT NULL DEFAULT TRUE
+              );
+              CREATE UNIQUE INDEX uq_active_exercise
+                  ON exercise_catalog(owner, normalized_name, normalized_variant, normalized_equipment)
+                  WHERE active;
+              CREATE TABLE exercise_aliases (
+                  exercise_id UUID NOT NULL REFERENCES exercise_catalog(id),
+                  alias TEXT NOT NULL,
+                  normalized_alias TEXT NOT NULL,
+                  PRIMARY KEY (exercise_id, normalized_alias)
+              );
+              ALTER TABLE workout_exercises ADD COLUMN exercise_id UUID REFERENCES exercise_catalog(id);
+  - changeSet:
+      id: 0004-workout-revisions
+      author: sports-platform
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE workouts ADD COLUMN revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0);
+              CREATE TABLE workout_deletions (
+                  workout_id UUID PRIMARY KEY,
+                  revision BIGINT NOT NULL CHECK (revision > 1)
+              );

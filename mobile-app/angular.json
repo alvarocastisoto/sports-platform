@@ -28,6 +28,7 @@
             ]
           },
           "configurations": {
+            "android": { "define": { "SPORTS_ANDROID_LOCAL": "true" } },
             "e2e": {
               "define": { "SPORTS_OIDC_PORT": "28180" }
             },

@@ -48,13 +48,25 @@ class GatewaySecurityConfiguration {
 
     @Bean
     SecurityWebFilterChain gatewaySecurity(ServerHttpSecurity http,
-            @Value("${WEB_APP_ORIGIN:http://localhost:4200}") String webOrigin) {
+            @Value("${WEB_APP_ORIGIN:http://localhost:4200}") String webOrigin,
+            @Value("${ANDROID_DEV_CORS_ENABLED:false}") boolean androidDevCorsEnabled) {
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(webOrigin));
+        if (androidDevCorsEnabled) {
+            cors.addAllowedOrigin("https://localhost");
+        }
         cors.setAllowedMethods(List.of("GET", "POST"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setExposedHeaders(List.of("Location"));
         var source = new UrlBasedCorsConfigurationSource();
+        var writeCors = new CorsConfiguration(cors);
+        writeCors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
+        source.registerCorsConfiguration("/api/v1/workouts/catalog/**", writeCors);
+        source.registerCorsConfiguration(
+                "/api/v1/workouts/{workoutId:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}}", writeCors);
+        var profile = new CorsConfiguration(cors);
+        profile.setAllowedMethods(List.of("GET", "PUT"));
+        source.registerCorsConfiguration("/api/v1/users/me", profile);
         source.registerCorsConfiguration("/api/v1/**", cors);
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)

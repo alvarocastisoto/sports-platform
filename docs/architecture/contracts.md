@@ -1,6 +1,6 @@
 # Contratos iniciales
 
-Los endpoints de entrenamientos usan el prefijo `/api/v1`, JSON en camelCase, instantes ISO-8601 y UUID. Perfil y eventos son propuestas futuras. El contrato OpenAPI se consulta con un access token en `GET /v3/api-docs` de training-service.
+Las API de entrenamientos y perfil usan el prefijo `/api/v1` y JSON en camelCase. Los entrenamientos usan instantes ISO-8601 y UUID. El contrato OpenAPI se consulta con un access token en `GET /v3/api-docs` de cada servicio.
 
 ## Autenticación y errores
 
@@ -8,9 +8,33 @@ Las operaciones requieren `Authorization: Bearer <JWT>` emitido por el proveedor
 
 Errores con `application/problem+json` (RFC 9457): `type`, `title`, `status`, `detail`, `instance` y `code` estable. No incluir tokens, secretos, SQL ni datos privados ajenos. Códigos HTTP previstos: `400` entrada inválida/paginación incorrecta, `401` token ausente o inválido, `403` operación no permitida, `404` recurso inexistente o no visible para ese sujeto, `409` conflicto de duplicado/invariante y `500` fallo inesperado con detalle genérico.
 
-La [propuesta de importación de Garmin](adr/0004-garmin-integration.md) describe las comprobaciones necesarias sobre el vínculo y la deduplicación ante reintentos. La operación interna aún no está disponible.
+La [propuesta de importación de Garmin](adr/0005-garmin-integration.md) describe las comprobaciones necesarias sobre el vínculo y la deduplicación ante reintentos. La operación interna aún no está disponible.
+
+## Catálogo privado de ejercicios (training-service)
+
+Cada sujeto dispone de un catálogo independiente en `/api/v1/workouts/catalog`. La aplicación Ionic permite buscar, seleccionar una variante o crearla de forma explícita desde cada fila del entrenamiento. El texto libre sigue siendo válido.
+
+| Operación | Resultado |
+| --- | --- |
+| `GET ?q=triceps` | `200` y lista de hasta 50 ejercicios activos propios, ordenada por nombre, variante y equipo. Búsqueda parcial literal por esos campos o alias. Sin filtro muestra los primeros 50. |
+| `POST` | `201`, cabecera `Location` y ejercicio con su nuevo UUID `exerciseId`. |
+| `GET /{exerciseId}` | `200` y ejercicio activo propio. |
+| `PUT /{exerciseId}` | Sustituye los campos y alias conservando el UUID. Devuelve `200` y el ejercicio. |
+| `DELETE /{exerciseId}` | `204` y baja lógica. Conserva los vínculos históricos. |
+
+Ejemplo de alta o sustitución:
+
+```json
+{"name":"Press francés","variant":"Sentado","equipment":"Barra","aliases":["Tríceps"]}
+```
+
+El nombre es obligatorio. Nombre, consulta y cada alias admiten hasta 200 caracteres. Variante y equipo admiten hasta 100 caracteres y por defecto son cadenas vacías. Se permiten hasta 30 alias explícitos (por defecto ninguno). Un alias vacío, repetido o equivalente al nombre del mismo ejercicio devuelve `400`. Otro ejercicio puede compartir el alias. Repetir la combinación activa de nombre, variante y equipo del mismo sujeto devuelve `409 DUPLICATE_EXERCISE`. Un UUID ajeno, retirado o inexistente devuelve `404 EXERCISE_NOT_FOUND`.
+
+Para comparar se descompone Unicode en NFD, se eliminan las marcas, se pasa a minúsculas con `Locale.ROOT`, se compactan espacios Unicode y se recortan los extremos. Se conservan los signos de puntuación. Por ejemplo, «TRÍCEPS» y «triceps» coinciden.
 
 ## Sesiones de entrenamiento (training-service)
+
+La vista previa y el registro manual resuelven `exerciseName` con las mismas reglas. Una coincidencia exacta normalizada con el nombre o un alias de un solo ejercicio activo propio aporta su `exerciseId`. Si hay varias variantes coincidentes o ninguna coincidencia, el ID queda nulo y se conserva el texto sin crear entradas. El cliente puede elegir una variante enviando su UUID junto al nombre o alias correspondiente. Una discrepancia devuelve `400`. El detalle conserva el nombre registrado aunque cambie el catálogo. Las sesiones anteriores a la migración conservan sus nombres y series con ID nulo.
 
 ### `POST /api/v1/workouts/preview`
 
@@ -60,9 +84,21 @@ Cursor opaco y ligado al filtro/orden; una página vacía devuelve `items: []` y
 
 ### `GET /api/v1/workouts/{workoutId}`
 
-Devuelve `200` con representación de la sesión propia, `404` si no existe o no pertenece al sujeto para evitar revelar existencia ajena. La respuesta incluye `workoutId` y los mismos campos del cuerpo de creación, con todos los ejercicios y sus series. Actualización y borrado quedan fuera del MVP.
+Devuelve `200` con representación de la sesión propia, `404` si no existe o no pertenece al sujeto para evitar revelar existencia ajena. La respuesta incluye `workoutId`, `revision` y los mismos campos del cuerpo de creación, con todos los ejercicios y sus series. El alta devuelve el mismo detalle. La revisión inicial es 1, también para las sesiones anteriores a la migración. La lista conserva su formato y el cliente obtiene la revisión del detalle que muestra antes de modificarlo.
 
-## Hecho futuro `WorkoutRecorded`
+### `PUT /api/v1/workouts/{workoutId}?revision=N`
+
+Sustituye fecha, ejercicios y series de una sesión propia con el cuerpo y las validaciones del alta. Devuelve `200` con el mismo UUID y la revisión N+1, incluso si el contenido es idéntico. Cada pareja exacta de identificador y nombre del detalle anterior puede conservarse una vez por aparición, aunque el ejercicio haya cambiado de nombre, se haya retirado o el texto libre siga sin vínculo. Los cambios y las filas nuevas se resuelven contra el catálogo privado actual. Un fallo en cualquier fila revierte también la fecha, la revisión y las series anteriores.
+
+### `DELETE /api/v1/workouts/{workoutId}?revision=N`
+
+Tras confirmación del usuario, elimina la sesión y sus filas dependientes. Devuelve `204` sin cuerpo. En la misma transacción se guarda únicamente el UUID y la revisión terminal N+1 en `workout_deletions`. El borrado no modifica el catálogo.
+
+Ambas operaciones comparan en la base de datos el UUID, el propietario del JWT y la revisión vista por el cliente. La revisión es un entero positivo obligatorio. Si falta o es inválida se devuelve `400 INVALID_REQUEST`. Una sesión ajena, inexistente o eliminada devuelve `404 WORKOUT_NOT_FOUND`. Una revisión obsoleta de una sesión propia vigente devuelve `409 WORKOUT_REVISION_CONFLICT`. El cliente conserva el borrador ante un conflicto hasta que el usuario decida descartarlo y recargar. Nunca reintenta automáticamente con una revisión nueva. Después de una modificación se vuelve a consultar el historial desde la primera página y se recalcula el resumen al entrar en Inicio.
+
+## Eventos futuros de sesión
+
+`WorkoutRecorded` corresponde a la revisión 1. Cada `WorkoutUpdated` reemplazará la contribución anterior y `WorkoutDeleted` la retirará de forma terminal. Los consumidores conservarán la mayor revisión por UUID, incluso tras el borrado, e ignorarán revisiones iguales o anteriores. La revisión ordena cambios de una sesión y es independiente de `schemaVersion`. El registro mínimo de borrado no es una cola de eventos. Todavía no se publica en Kafka.
 
 Evento propuesto para analytics, cuando se implemente Kafka; no implica publicar datos actualmente. Esquema versionado y mínimo:
 
@@ -73,6 +109,7 @@ Evento propuesto para analytics, cuando se implemente Kafka; no implica publicar
   "schemaVersion": 1,
   "occurredAt": "2026-12-08T10:15:01Z",
   "workoutId": "c09e0786-4f12-4562-9350-d8ab8a9b610f",
+  "revision": 1,
   "subjectId": "oidc-subject-opaque",
   "performedAt": "2026-12-08T10:15:00Z"
 }
@@ -82,4 +119,23 @@ Clave Kafka propuesta: `workoutId`; destino/topic, política de retención, priv
 
 ## Perfil propio (user-service)
 
-`GET /api/v1/users/me` obtiene el perfil asociado al sujeto autenticado. Devuelve `200` con los datos del perfil o `404` si todavía no existe. La representación del perfil se definirá cuando el backlog incluya sus campos. El registro de sesiones no necesita consultar este contrato.
+`GET /api/v1/users/me` devuelve `200` con el perfil del sujeto autenticado. Si aún no lo ha guardado, responde con estos valores sin crear una fila:
+
+```json
+{ "timeZone": "UTC", "unitSystem": "METRIC", "sports": [], "goals": [] }
+```
+
+`PUT /api/v1/users/me` crea o sustituye el perfil completo en una operación atómica. Devuelve `200` con los datos guardados. Los cuatro campos son obligatorios:
+
+```json
+{
+  "timeZone": "Europe/Madrid",
+  "unitSystem": "METRIC",
+  "sports": ["Natación", "Carrera"],
+  "goals": ["Nadar dos veces por semana", "Correr 5 km"]
+}
+```
+
+La zona debe pertenecer al catálogo IANA del JDK. Las unidades admitidas son `METRIC` (kg, km) e `IMPERIAL` (lb, mi). Cada lista conserva el orden y admite hasta 10 textos de una sola línea, sin caracteres de control, de hasta 50 caracteres por deporte y 200 por objetivo. Se eliminan los espacios exteriores y se rechazan entradas vacías o repetidas. Para borrar una lista, envía `[]`.
+
+Los campos desconocidos, incluidos identificadores de usuario, y los valores inválidos devuelven `400` con código `INVALID_PROFILE`. Sin un Bearer válido se recibe `401`. Solo el `sub` verificado identifica al propietario. El servicio guarda las preferencias sin modificar las sesiones ni consultar la base de training.

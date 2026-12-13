@@ -19,6 +19,38 @@ test('inicio y cierre de sesión OIDC', async ({ page }) => {
   }
 });
 
+test('ajustes de perfil persistentes y aislados entre cuentas', async ({ browser, page }) => {
+  test.setTimeout(90000);
+  await login(page, 'athlete-one');
+  await page.getByRole('link', { name: 'Ajustes de perfil' }).click();
+  await expect(page.getByLabel('Zona horaria')).toHaveValue('UTC');
+  await page.getByLabel('Zona horaria').fill('Europe/Madrid');
+  await page.getByLabel('Unidades preferidas').selectOption('IMPERIAL');
+  await page.getByLabel('Deportes').fill('Remo\nCarrera');
+  await page.getByLabel('Objetivos personales').fill('Correr 5 km');
+  await page.getByRole('button', { name: 'Guardar perfil' }).click();
+  await expect(page.getByText('Perfil guardado.')).toBeVisible();
+  await page.getByRole('link', { name: 'Volver a Inicio' }).click();
+  const loaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/users/me') && response.request().method() === 'GET',
+  );
+  await page.getByRole('link', { name: 'Ajustes de perfil' }).click();
+  expect((await loaded).status()).toBe(200);
+  await expect(page.getByLabel('Objetivos personales')).toHaveValue('Correr 5 km');
+  const other = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  try {
+    await login(other, 'athlete-two');
+    await other.getByRole('link', { name: 'Ajustes de perfil' }).click();
+    await expect(other.getByLabel('Zona horaria')).toHaveValue('UTC');
+    await expect(other.getByLabel('Unidades preferidas')).toHaveValue('METRIC');
+    await expect(other.getByLabel('Deportes')).toHaveValue('');
+    await expect(other.getByLabel('Objetivos personales')).toHaveValue('');
+  } finally {
+    await other.close();
+  }
+});
+
 test('registro persistente e historial privado', async ({ browser, page }) => {
   test.setTimeout(90000);
   await login(page, 'athlete-one');
@@ -130,4 +162,69 @@ test('navegación táctil y borrador mixto sin pérdida de datos', async ({ brow
   } finally {
     await page.close();
   }
+});
+
+test('alta, búsqueda por alias y selección privada de una variante', async ({ page }) => {
+  await login(page, 'athlete-one');
+  await page.getByRole('link', { name: 'Entrenar', exact: true }).click();
+  await page.getByText('Buscar en mi catálogo').click();
+  await page.getByText('Añadir al catálogo').click();
+  await page.getByLabel('Nombre del catálogo').fill('Press francés');
+  await page.getByLabel('Variante', { exact: true }).fill('Sentado');
+  await page.getByLabel('Equipamiento').fill('Barra');
+  await page.getByLabel('Alias separados por comas').fill('Tríceps');
+  const added = page.waitForResponse(
+    (r) => r.url().endsWith('/api/v1/workouts/catalog') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Añadir y seleccionar' }).click();
+  const entry = await (await added).json();
+  await expect(page.getByLabel('Nombre del ejercicio')).toHaveValue('Press francés');
+  await page.getByLabel('Nombre del ejercicio').fill('Libre');
+  await page.getByText('Buscar en mi catálogo').click();
+  await page.getByRole('searchbox').fill('triceps');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.getByRole('button', { name: /Press francés.*Sentado.*Barra/ }).click();
+  await page.getByLabel('Repeticiones').fill('8');
+  await page.getByLabel('Peso').fill('10');
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith('/api/v1/workouts') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Guardar entrenamiento' }).click();
+  expect((await (await saved).json()).exercises[0].exerciseId).toBe(entry.exerciseId);
+});
+
+test('editar desde el historial, revisar el resumen y confirmar el borrado', async ({ page }) => {
+  test.setTimeout(90000);
+  await login(page, 'athlete-two');
+  const nav = page.getByRole('navigation');
+  await nav.getByRole('link', { name: 'Entrenar' }).click();
+  await page.getByLabel('Nombre del ejercicio').fill('Remo inicial');
+  await page.getByLabel('Repeticiones').fill('8');
+  await page.getByLabel('Peso').fill('10');
+  await page.getByRole('button', { name: 'Guardar entrenamiento' }).click();
+  await expect(page.getByRole('heading', { name: 'Remo inicial' })).toBeVisible();
+  await nav.getByRole('link', { name: 'Historial' }).click();
+  await page.getByText('Ver sesión').first().click();
+  await page.getByRole('button', { name: 'Editar sesión' }).click();
+  const editor = page.locator('app-workout-form:visible');
+  await editor.getByLabel('Fecha y hora local').fill('2026-03-05T13:15');
+  await editor.getByLabel('Nombre del ejercicio').fill('Remo corregido');
+  await editor.getByRole('button', { name: 'Añadir serie' }).click();
+  await editor.getByLabel('Repeticiones').nth(1).fill('6');
+  await editor.getByLabel('Peso').nth(1).fill('12');
+  await editor.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByRole('heading', { name: 'Remo corregido' })).toBeVisible();
+  await expect(page.getByText(/Serie 1 · 8 × 10 kg en total/)).toBeVisible();
+  await expect(page.getByText(/Serie 2 · 6 × 12 kg en total/)).toBeVisible();
+  await nav.getByRole('link', { name: 'Inicio' }).click();
+  await expect(page.locator('.metrics strong')).toHaveText(['1', '2']);
+  await page.getByRole('link', { name: 'Consultar detalle' }).click();
+  await expect(page.getByRole('heading', { name: /05\/03\/2026 · 13:15/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Eliminar sesión' }).click();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Eliminar sesión' }).click();
+  await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
+  await expect(page.getByText('Aún no has registrado entrenamientos.')).toBeVisible();
+  await nav.getByRole('link', { name: 'Inicio' }).click();
+  await expect(page.getByText(/Registra tu primer entrenamiento/)).toBeVisible();
 });

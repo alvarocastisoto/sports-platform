@@ -1,6 +1,12 @@
 package com.sportsplatform.trainingservice;
 
+import liquibase.Contexts;
+import liquibase.LabelExpression;
+import liquibase.Liquibase;
+import liquibase.database.jvm.JdbcConnection;
 import liquibase.integration.spring.SpringLiquibase;
+import liquibase.resource.ClassLoaderResourceAccessor;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -23,6 +29,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,16 +49,42 @@ class TrainingPersistenceIntegrationTest {
         provisionTestDatabases();
         DataSource trainingDataSource = dataSource("training", TRAINING_USERNAME, TRAINING_PASSWORD);
 
-        startApplicationAndApplyMigration();
-        int appliedChangesets = countChangesets(trainingDataSource);
-        assertEquals(2, appliedChangesets);
+        try (var connection = trainingDataSource.getConnection();
+             var resources = new ClassLoaderResourceAccessor();
+             var liquibase = new Liquibase("db/changelog/db.changelog-master.yaml", resources,
+                     new JdbcConnection(connection))) {
+            liquibase.update(2, new Contexts(), new LabelExpression());
+        }
+        assertEquals(2, countChangesets(trainingDataSource));
 
         UUID workoutId = UUID.randomUUID();
         String owner = "oidc-subject-opaque";
         OffsetDateTime performedAt = OffsetDateTime.parse("2026-12-08T10:15:00Z");
         insertWorkout(trainingDataSource, workoutId, owner, performedAt);
 
+        var jdbc = JdbcClient.create(trainingDataSource);
+        jdbc.sql("INSERT INTO workout_exercises(workout_id, position, exercise_name) VALUES (?, 0, ?)")
+                .params(workoutId, "Press histórico").update();
+        jdbc.sql("""
+                INSERT INTO workout_sets(workout_id, exercise_position, position, repetitions, weight, weight_unit, weight_mode)
+                VALUES (?, 0, 0, 8, 10, 'kg', 'TOTAL')
+                """).param(workoutId).update();
+
+        startApplicationAndApplyMigration();
+        int appliedChangesets = countChangesets(trainingDataSource);
+        assertEquals(4, appliedChangesets);
         runLiquibase(trainingDataSource);
+
+        var catalog = new ExerciseCatalog(jdbc);
+        catalog.create(owner, new CatalogInput("Press histórico", null, null, null));
+        var workout = new WorkoutService(jdbc, catalog).get(owner, workoutId);
+        assertEquals(1, workout.revision());
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                jdbc.sql("UPDATE workouts SET revision = 0 WHERE id = ?").param(workoutId).update());
+        var exercise = workout.exercises().getFirst();
+        assertEquals("Press histórico", exercise.exerciseName());
+        assertNull(exercise.exerciseId());
+        assertEquals(8, exercise.sets().getFirst().repetitions());
 
         assertEquals(appliedChangesets, countChangesets(trainingDataSource));
         assertWorkout(trainingDataSource, workoutId, owner, performedAt);

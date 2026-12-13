@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon } from '@ionic/angular';
 import { addOutline, arrowBackOutline } from 'ionicons/icons';
 import { SessionList } from './session-list';
-import { Summary, Workout, Workouts } from './workouts';
+import { WorkoutForm } from './training';
+import { Summary, Workout, WorkoutError, Workouts } from './workouts';
 
 @Component({
   imports: [IonContent, IonIcon, RouterLink, SessionList],
@@ -17,6 +18,7 @@ import { Summary, Workout, Workouts } from './workouts';
           <div class="panel">
             @if (items().length) {
               <h2>Entrenamientos</h2>
+              <p>Abre una sesión para editarla o eliminarla.</p>
               <app-session-list [items]="items()" [history]="true" />
             }
             @if (failed()) {
@@ -81,52 +83,85 @@ export class History {
 }
 
 @Component({
-  imports: [DatePipe, IonContent, IonIcon, RouterLink],
+  imports: [DatePipe, IonContent, IonIcon, RouterLink, WorkoutForm],
   template: ` <ion-content>
-    <section class="page">
-      <a class="link" routerLink="/historial"
-        ><ion-icon [icon]="back" aria-hidden="true" />Volver al historial</a
-      >
-      @if (workout(); as session) {
-        <h1>Entrenamiento</h1>
-        <div class="split">
-          <aside class="panel">
-            <p class="eyebrow">Sesión registrada</p>
-            <h2>{{ session.performedAt | date: 'dd/MM/yyyy · HH:mm' }}</h2>
-            <a class="link" routerLink="/entrenar"
-              ><ion-icon [icon]="add" aria-hidden="true" />Nuevo entrenamiento</a
-            >
-          </aside>
-          <div class="stack">
-            @for (exercise of session.exercises; track $index) {
-              <article class="panel">
-                <p class="eyebrow">Ejercicio {{ $index + 1 }}</p>
-                <h2>{{ exercise.exerciseName }}</h2>
-                @for (set of exercise.sets; track $index) {
-                  <div class="row">
-                    <span
-                      >Serie {{ $index + 1 }} · {{ set.repetitions }} × {{ set.weight }}
-                      {{ set.weightUnit }}
-                      {{ set.weightMode === 'TOTAL' ? 'en total' : 'por mancuerna' }}</span
-                    >
-                    @if (set.rpe != null) {
-                      <small>RPE {{ set.rpe }}</small>
-                    }
-                  </div>
+    @if (editing() && workout(); as original) {
+      <app-workout-form
+        [original]="original"
+        (saved)="finishEdit($event)"
+        (cancel)="finishEdit(original)"
+        (reload)="ionViewWillEnter()"
+      />
+    } @else {
+      <section class="page">
+        <a class="link" routerLink="/historial"
+          ><ion-icon [icon]="back" aria-hidden="true" />Volver al historial</a
+        >
+        @if (workout(); as session) {
+          <h1>Entrenamiento</h1>
+          <div class="split">
+            <aside class="panel">
+              <p class="eyebrow">Sesión registrada</p>
+              <h2>{{ session.performedAt | date: 'dd/MM/yyyy · HH:mm' }}</h2>
+              <div class="stack">
+                @if (deleteError()) {
+                  <p role="alert">{{ deleteError() }}</p>
+                  <button class="quiet" (click)="ionViewWillEnter()">Recargar sesión</button>
+                } @else if (confirming()) {
+                  <p role="alert">
+                    ¿Eliminar esta sesión y todas sus series? No se puede deshacer.
+                  </p>
+                  <button class="quiet" [disabled]="deleting()" (click)="confirming.set(false)">
+                    Cancelar
+                  </button>
+                  <button class="link danger" [disabled]="deleting()" (click)="remove(session)">
+                    {{ deleting() ? 'Eliminando…' : 'Confirmar eliminación' }}
+                  </button>
+                } @else {
+                  <button (click)="editing.set(true)">Editar sesión</button>
+                  <button class="link danger" (click)="confirming.set(true)">
+                    Eliminar sesión
+                  </button>
                 }
-              </article>
-            }
+              </div>
+              <a class="link" routerLink="/entrenar"
+                ><ion-icon [icon]="add" aria-hidden="true" />Nuevo entrenamiento</a
+              >
+            </aside>
+            <div class="stack">
+              @for (exercise of session.exercises; track $index) {
+                <article class="panel">
+                  <p class="eyebrow">Ejercicio {{ $index + 1 }}</p>
+                  <h2>{{ exercise.exerciseName }}</h2>
+                  @for (set of exercise.sets; track $index) {
+                    <div class="row">
+                      <span
+                        >Serie {{ $index + 1 }} · {{ set.repetitions }} × {{ set.weight }}
+                        {{ set.weightUnit }}
+                        {{ set.weightMode === 'TOTAL' ? 'en total' : 'por mancuerna' }}</span
+                      >
+                      @if (set.rpe != null) {
+                        <small>RPE {{ set.rpe }}</small>
+                      }
+                    </div>
+                  }
+                </article>
+              }
+            </div>
           </div>
-        </div>
-      } @else if (failed()) {
-        <p role="alert">Esta sesión no está disponible.</p>
-        <button class="quiet" (click)="ionViewWillEnter()">Reintentar</button>
-      } @else {
-        <p role="status">Cargando sesión…</p>
-      }
-    </section>
+        } @else if (failed()) {
+          <p role="alert">Esta sesión no está disponible.</p>
+          <button class="quiet" (click)="ionViewWillEnter()">Reintentar</button>
+        } @else {
+          <p role="status">Cargando sesión…</p>
+        }
+      </section>
+    }
   </ion-content>`,
   styles: `
+    .link.danger {
+      color: var(--danger);
+    }
     h2 {
       margin-block: 0.5rem 1rem;
     }
@@ -150,6 +185,11 @@ export class History {
 })
 export class Detail {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  protected readonly editing = signal(false);
+  protected readonly confirming = signal(false);
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal('');
   private readonly workouts = inject(Workouts);
   private request = 0;
   protected readonly add = addOutline;
@@ -157,7 +197,42 @@ export class Detail {
   protected readonly workout = signal<Workout | null>(null);
   protected readonly failed = signal(false);
 
+  protected finishEdit(workout: Workout) {
+    this.workout.set(workout);
+    this.editing.set(false);
+  }
+
+  protected async remove(workout: Workout) {
+    if (!this.confirming() || this.deleting()) return;
+    const request = ++this.request;
+    this.deleting.set(true);
+    try {
+      await this.workouts.remove(workout);
+      if (request === this.request) {
+        this.workout.set(null);
+        await this.router.navigate(['/historial'], { replaceUrl: true });
+      }
+    } catch (error) {
+      if (request !== this.request) return;
+      this.deleteError.set(
+        error instanceof WorkoutError && error.status === 409
+          ? 'La sesión ha cambiado. Revísala antes de eliminarla.'
+          : 'No se pudo confirmar la eliminación. Comprueba si la sesión sigue disponible.',
+      );
+    } finally {
+      if (request === this.request) this.deleting.set(false);
+    }
+  }
+
+  ionViewWillLeave() {
+    this.request++;
+  }
+
   async ionViewWillEnter() {
+    this.editing.set(false);
+    this.confirming.set(false);
+    this.deleting.set(false);
+    this.deleteError.set('');
     const request = ++this.request;
     this.failed.set(false);
     this.workout.set(null);
