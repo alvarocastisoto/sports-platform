@@ -1,6 +1,6 @@
 # Contratos iniciales
 
-Los endpoints de entrenamientos usan el prefijo `/api/v1`, JSON en camelCase, instantes ISO-8601 y UUID. Perfil y eventos son propuestas futuras. El contrato OpenAPI se consulta con un access token en `GET /v3/api-docs` de training-service.
+Las API de entrenamientos y perfil usan el prefijo `/api/v1` y JSON en camelCase. Los entrenamientos usan instantes ISO-8601 y UUID. El contrato OpenAPI se consulta con un access token en `GET /v3/api-docs` de cada servicio.
 
 ## Autenticación y errores
 
@@ -104,4 +104,23 @@ Clave Kafka propuesta: `workoutId`; destino/topic, política de retención, priv
 
 ## Perfil propio (user-service)
 
-`GET /api/v1/users/me` obtiene el perfil asociado al sujeto autenticado. Devuelve `200` con los datos del perfil o `404` si todavía no existe. La representación del perfil se definirá cuando el backlog incluya sus campos. El registro de sesiones no necesita consultar este contrato.
+`GET /api/v1/users/me` devuelve `200` con el perfil del sujeto autenticado. Si aún no lo ha guardado, responde con estos valores sin crear una fila:
+
+```json
+{ "timeZone": "UTC", "unitSystem": "METRIC", "sports": [], "goals": [] }
+```
+
+`PUT /api/v1/users/me` crea o sustituye el perfil completo en una operación atómica. Devuelve `200` con los datos guardados. Los cuatro campos son obligatorios:
+
+```json
+{
+  "timeZone": "Europe/Madrid",
+  "unitSystem": "METRIC",
+  "sports": ["Natación", "Carrera"],
+  "goals": ["Nadar dos veces por semana", "Correr 5 km"]
+}
+```
+
+La zona debe pertenecer al catálogo IANA del JDK. Las unidades admitidas son `METRIC` (kg, km) e `IMPERIAL` (lb, mi). Cada lista conserva el orden y admite hasta 10 textos de una sola línea, sin caracteres de control, de hasta 50 caracteres por deporte y 200 por objetivo. Se eliminan los espacios exteriores y se rechazan entradas vacías o repetidas. Para borrar una lista, envía `[]`.
+
+Los campos desconocidos, incluidos identificadores de usuario, y los valores inválidos devuelven `400` con código `INVALID_PROFILE`. Sin un Bearer válido se recibe `401`. Solo el `sub` verificado identifica al propietario. El servicio guarda las preferencias sin modificar las sesiones ni consultar la base de training.

@@ -1,4 +1,4 @@
-import { androidLocal } from './android-local';
+import { gatewayOrigin } from './android-local';
 import { Injectable, inject } from '@angular/core';
 import { Session } from './session';
 
@@ -49,7 +49,7 @@ export interface HistoryPage {
 @Injectable({ providedIn: 'root' })
 export class Workouts {
   private readonly session = inject(Session);
-  private readonly url = (androidLocal ? 'http://localhost:8080' : '') + '/api/v1/workouts';
+  private readonly url = gatewayOrigin + '/api/v1/workouts';
 
   create(performedAt: string, exercises: Exercise[]) {
     return this.request<Workout>('', JSON.stringify({ performedAt, exercises }));

@@ -5,3 +5,5 @@ export const androidLocal =
   typeof SPORTS_ANDROID_LOCAL !== 'undefined' &&
   SPORTS_ANDROID_LOCAL &&
   Capacitor.getPlatform() === 'android';
+
+export const gatewayOrigin = androidLocal ? 'http://localhost:8080' : '';

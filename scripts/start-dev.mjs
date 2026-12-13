@@ -14,6 +14,7 @@ const project = 'sports-dev-' + createHash('sha256').update(root).digest('hex').
 const credentialsPath = join(root, '.local', 'dev-credentials.json');
 const appUrl = 'http://localhost:4200';
 const issuer = 'http://localhost:8180/realms/sports-platform';
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const children = [];
 let stopping = false;
 let infrastructureStarted = false;
@@ -64,6 +65,7 @@ function credentials() {
       KEYCLOAK_ADMIN: 'dev-admin',
       KEYCLOAK_ADMIN_PASSWORD: randomUUID(),
       TRAINING_DB_PASSWORD: randomUUID(),
+      USER_DB_PASSWORD: randomUUID(),
       username: 'athlete',
       password: randomUUID(),
     };
@@ -71,12 +73,19 @@ function credentials() {
   }
   const data = JSON.parse(readFileSync(credentialsPath, 'utf8'));
   for (const key of ['POSTGRES_PASSWORD', 'KEYCLOAK_DB_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'TRAINING_DB_PASSWORD', 'password']) {
-    if (typeof data[key] !== 'string' || !/^[a-f0-9-]{36}$/.test(data[key])) {
+    if (typeof data[key] !== 'string' || !uuidPattern.test(data[key])) {
       throw new Error('Credenciales locales invalidas: ' + credentialsPath);
     }
   }
   if (data.KEYCLOAK_ADMIN !== 'dev-admin' || data.username !== 'athlete') {
     throw new Error('Usuarios locales invalidos: ' + credentialsPath);
+  }
+  if (data.USER_DB_PASSWORD === undefined) {
+    data.USER_DB_PASSWORD = randomUUID();
+    writeFileSync(credentialsPath, JSON.stringify(data, null, 2) + '\n');
+  }
+  if (typeof data.USER_DB_PASSWORD !== 'string' || !uuidPattern.test(data.USER_DB_PASSWORD)) {
+    throw new Error('Credenciales locales invalidas: ' + credentialsPath);
   }
   return data;
 }
@@ -183,14 +192,14 @@ try {
   const engine = execFileSync('docker', ['info', '--format', '{{.OSType}}'], { encoding: 'utf8' }).trim();
   if (engine !== 'linux') throw new Error('Docker Desktop debe usar contenedores Linux.');
   run('docker', ['compose', 'version']);
-  for (const port of [4200, 8080, 8082]) await checkPort(port);
+  for (const port of [4200, 8080, 8081, 8082]) await checkPort(port);
   assertRunning();
 
   const data = credentials();
   composeEnv = { ...process.env, ...data, POSTGRES_PORT: '5432', KEYCLOAK_PORT: '8180' };
 
-  console.log('Compilando gateway y training...');
-  const mavenArgs = ['-pl', 'backend/api-gateway,backend/training-service', '-am', 'clean', 'package', '-DskipTests'];
+  console.log('Compilando gateway, user-service y training...');
+  const mavenArgs = ['-pl', 'backend/api-gateway,backend/user-service,backend/training-service', '-am', 'clean', 'package', '-DskipTests'];
   if (windows) runBatch('mvnw.cmd', mavenArgs);
   else run('sh', ['./mvnw', ...mavenArgs]);
   assertRunning();
@@ -206,6 +215,9 @@ try {
   // Password from our dedicated local Compose project only; no external DB.
   compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'],
     sql + "\nALTER ROLE training_service PASSWORD '" + data.TRAINING_DB_PASSWORD + "';\n");
+  const userSql = readFileSync(join(root, 'scripts', 'provision-user-db.sql'), 'utf8');
+  compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'],
+    '\\set user_password ' + data.USER_DB_PASSWORD + '\n' + userSql);
   await provisionUser(data);
 
   service('training-service', java, 8082, {
@@ -213,8 +225,13 @@ try {
     TRAINING_DB_USERNAME: 'training_service', TRAINING_DB_PASSWORD: data.TRAINING_DB_PASSWORD,
   });
   await ready('http://127.0.0.1:8082/actuator/health');
+  service('user-service', java, 8081, {
+    USER_DB_URL: 'jdbc:postgresql://127.0.0.1:5432/users',
+    USER_DB_USERNAME: 'user_service', USER_DB_PASSWORD: data.USER_DB_PASSWORD,
+  });
+  await ready('http://127.0.0.1:8081/actuator/health');
   service('api-gateway', java, 8080, {
-    TRAINING_SERVICE_URL: 'http://127.0.0.1:8082', WEB_APP_ORIGIN: appUrl,
+    USER_SERVICE_URL: 'http://127.0.0.1:8081', TRAINING_SERVICE_URL: 'http://127.0.0.1:8082', WEB_APP_ORIGIN: appUrl,
     ANDROID_DEV_CORS_ENABLED: String(process.argv.includes('--android')),
   });
   await ready('http://127.0.0.1:8080/actuator/health');

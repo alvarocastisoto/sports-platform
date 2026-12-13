@@ -2,6 +2,11 @@ import { Routes } from '@angular/router';
 
 export const routes: Routes = [
   {
+    path: 'ajustes',
+    title: 'Perfil deportivo',
+    loadComponent: () => import('./settings').then((m) => m.Settings),
+  },
+  {
     path: 'inicio',
     title: 'Inicio',
     loadComponent: () => import('./section-page').then((m) => m.Home),

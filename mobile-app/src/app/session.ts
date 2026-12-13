@@ -47,7 +47,7 @@ export class Session {
     if (location.pathname === '/auth/callback') {
       const path = sessionStorage.getItem('returnPath') ?? '';
       sessionStorage.removeItem('returnPath');
-      const local = /^\/(inicio|entrenar|historial(\/[a-f0-9-]{36})?|progreso)$/i.test(path);
+      const local = /^\/(inicio|entrenar|historial(\/[a-f0-9-]{36})?|progreso|ajustes)$/i.test(path);
       history.replaceState(null, '', local ? path : '/inicio');
     }
   }

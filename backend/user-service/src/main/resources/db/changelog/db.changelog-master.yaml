@@ -1,1 +1,14 @@
-databaseChangeLog: []
+databaseChangeLog:
+  - changeSet:
+      id: 001-user-profiles
+      author: sports-platform
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE user_profiles (
+                  subject text PRIMARY KEY,
+                  time_zone text NOT NULL,
+                  unit_system text NOT NULL CHECK (unit_system IN ('METRIC', 'IMPERIAL')),
+                  sports varchar(50)[] NOT NULL CHECK (cardinality(sports) <= 10),
+                  goals varchar(200)[] NOT NULL CHECK (cardinality(goals) <= 10)
+              );

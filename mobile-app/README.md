@@ -17,13 +17,15 @@ El build genera `dist/mobile-app/browser`, el directorio web indicado en la conf
 
 Abre `http://localhost:4200` con Keycloak en el puerto 8180 y el gateway en 8080. Usa **Iniciar sesión** y una cuenta del realm local. En **Entrenar** indica la hora local y la carga total o por mancuerna de cada serie. Tras guardar verás el detalle. **Historial** pagina las sesiones propias desde la más reciente. Los tokens solo viven en memoria. Tras recargar, vuelve a pulsar **Iniciar sesión** para recuperar la ruta. El proveedor puede reutilizar la sesión hasta que pulses **Cerrar sesión**.
 
+En **Inicio → Ajustes de perfil** (`/ajustes`) puedes guardar tu zona horaria, unidades, deportes y objetivos. Escribe un deporte u objetivo por línea. La primera consulta muestra UTC, unidades métricas y listas vacías. Para el arranque manual, inicia también [user-service](../docs/architecture/services.md) en el puerto 8081.
+
 ## Android de desarrollo
 
 El proyecto Android está versionado. El APK incluye el frontend y usa el navegador del sistema para Keycloak. Necesitas un dispositivo de pruebas Android 8.0 o posterior (API 26+) con WebView actualizado, un navegador compatible con Custom Tabs y depuración USB, o un emulador con Chrome. Usa solamente cuentas de prueba.
 
 ### Conectar el APK al backend local
 
-1. Instala Docker con Compose v2, JDK 25, Node 24.15+ de la serie 24, npm 11.19.1 y Android Platform Tools. Añade `adb` al PATH. Deja libres 5432, 8180, 8080, 8082 y 4200.
+1. Instala Docker con Compose v2, JDK 25, Node 24.15+ de la serie 24, npm 11.19.1 y Android Platform Tools. Añade `adb` al PATH. Deja libres 5432, 8180, 8080, 8081, 8082 y 4200.
 2. Desde la raíz ejecuta `node scripts/start-dev.mjs --android --no-open`. Espera a que muestre las credenciales temporales. Déjalo activo durante la prueba. El lanzador ejecuta `npm ci`, así que espera a que termine antes de compilar en el mismo checkout.
 3. Si el volumen de Keycloak es anterior a KAN-40, importa únicamente el cliente `sports-platform-android` como indica el [ADR 0004](../docs/architecture/adr/0004-android-local-oidc.md). Un reinicio conserva el realm existente.
 4. Descarga y descomprime el artefacto `sports-platform-android-debug` del job Android de Actions o compila el APK siguiendo la sección siguiente. Desde el directorio del APK ejecuta estos comandos con un único dispositivo autorizado.

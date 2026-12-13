@@ -30,11 +30,11 @@ Con Java 25, Node 24.15+ (serie 24) y Docker Desktop iniciado con contenedores L
 node scripts/start-dev.mjs
 ```
 
-El lanzador compila gateway y training, instala dependencias web, crea un proyecto Compose local aislado por checkout, aprovisiona la base de training y una cuenta de prueba, espera a los servicios y abre http://localhost:4200. Las credenciales aleatorias se guardan en `.local/dev-credentials.json` (ignorado por Git); el usuario y la contraseña de prueba aparecen en la terminal. No reutiliza el volumen del arranque manual. Ctrl+C detiene los procesos y contenedores de este lanzador sin eliminar sus datos. Los puertos 5432, 8180, 8080, 8082 y 4200 deben estar disponibles; detén antes el arranque manual. Usa `--no-open` para no abrir el navegador. El lanzador no ejecuta la suite de pruebas: consulta la sección de verificación del MVP.
+El lanzador compila gateway, user-service y training, instala dependencias web, crea un proyecto Compose local aislado por checkout, aprovisiona las bases propias de usuario y training y una cuenta de prueba, espera a los servicios y abre http://localhost:4200. Las credenciales aleatorias se guardan en `.local/dev-credentials.json` (ignorado por Git); el usuario y la contraseña de prueba aparecen en la terminal. No reutiliza el volumen del arranque manual. Ctrl+C detiene los procesos y contenedores de este lanzador sin eliminar sus datos. Los puertos 5432, 8180, 8080, 8081, 8082 y 4200 deben estar disponibles; detén antes el arranque manual. Usa `--no-open` para no abrir el navegador. El lanzador no ejecuta la suite de pruebas: consulta la sección de verificación del MVP.
 
-## OIDC en gateway y training
+## OIDC en gateway, user-service y training
 
-Compose importa el realm local `sports-platform` en Keycloak. El cliente público `sports-platform-web` usa Authorization Code con PKCE S256, con origen `http://localhost:4200` y callback exacto `http://localhost:4200/auth/callback`. No se configura secreto, usuario ni otro grant para la aplicación web. El mapper incluye `sports-platform-api` en el access token solamente. Gateway y training validan Bearer JWT contra el issuer `OIDC_ISSUER_URI` (por defecto `http://localhost:8180/realms/sports-platform`), audiencia, firma, vigencia y `sub` no vacío; health permanece público. Ver [ADR 0003](docs/architecture/adr/0003-oidc-resource-security.md).
+Compose importa el realm local `sports-platform` en Keycloak. El cliente público `sports-platform-web` usa Authorization Code con PKCE S256, con origen `http://localhost:4200` y callback exacto `http://localhost:4200/auth/callback`. No se configura secreto, usuario ni otro grant para la aplicación web. El mapper incluye `sports-platform-api` en el access token solamente. Gateway y servicios validan Bearer JWT contra el issuer `OIDC_ISSUER_URI` (por defecto `http://localhost:8180/realms/sports-platform`), audiencia, firma, vigencia y `sub` no vacío; health permanece público. Ver [ADR 0003](docs/architecture/adr/0003-oidc-resource-security.md).
 
 El arranque con importación omite los realms ya existentes. Para desarrollo con un realm previo, confirma el cliente, el callback y la audiencia antes de probar. Crea usuarios de prueba desde la consola del realm y asigna una contraseña local no temporal. Nunca guardes esas credenciales en Git.
 
@@ -65,7 +65,7 @@ export TRAINING_DB_PASSWORD
 ./mvnw -pl backend/training-service spring-boot:run
 ```
 
-Liquibase aplica el changelog propio al iniciar la aplicación. La primera migración crea solamente la tabla `workouts`; la base permanece propiedad del rol `training_service`. La URL, el nombre de usuario y la contraseña son obligatorios; el servicio no usa credenciales de respaldo. La prueba de integración ejecuta PostgreSQL 18.7 real con Testcontainers y comprueba migración repetida, persistencia y aislamiento entre bases. Ejecútala con `./mvnw -pl backend/training-service -am verify` desde un entorno con Docker operativo.
+Liquibase aplica el changelog propio al iniciar cada servicio. La primera migración de training crea solamente la tabla `workouts`; la base permanece propiedad del rol `training_service`. La URL, el nombre de usuario y la contraseña son obligatorios; el servicio no usa credenciales de respaldo. La prueba de integración ejecuta PostgreSQL 18.7 real con Testcontainers y comprueba migración repetida, persistencia y aislamiento entre bases. Ejecútala con `./mvnw -pl backend/training-service -am verify` desde un entorno con Docker operativo. `user-service` también requiere su base PostgreSQL propia `users`, URL `USER_DB_URL`, usuario `USER_DB_USERNAME` y contraseña `USER_DB_PASSWORD`; no consulta la base de training. En el arranque rápido, las credenciales se generan y la base `users` se aprovisiona con el rol dedicado `user_service`.
 
 ## PostgreSQL y Keycloak locales
 
@@ -99,7 +99,7 @@ Las cachés de dependencias usan los POM y la configuración del Wrapper para Ma
 
 ## Verificación completa del MVP
 
-Necesitas Java 25, Docker con contenedores Linux, Compose v2 y Node 24.15 o posterior de la serie 24. Desde la raíz, deja libres los puertos 24200, 28080, 28082, 28180 y 25432. Detén antes cualquier instancia manual del proyecto que los use.
+Necesitas Java 25, Docker con contenedores Linux, Compose v2 y Node 24.15 o posterior de la serie 24. Desde la raíz, deja libres los puertos 24200, 28080, 28081, 28082, 28180 y 25432. Detén antes cualquier instancia manual del proyecto que los use.
 
 ```bash
 ./mvnw verify
@@ -114,6 +114,6 @@ node scripts/verify-mvp.mjs
 
 En Windows usa `.\mvnw.cmd verify`. Si tienes Edge instalado, puedes omitir la instalación de Chromium y ejecutar `$env:PLAYWRIGHT_CHANNEL="msedge"` en PowerShell antes del último comando.
 
-El script usa los JAR generados por Maven, crea un proyecto Compose temporal con credenciales aleatorias y una copia del realm con callback en el puerto 24200. Aprovisiona PostgreSQL y crea dos cuentas de prueba. Arranca training, gateway e Ionic. Playwright verifica inicio y cierre de sesión, registro, historial, detalle, aislamiento y corrección de series por texto antes de confirmar. Al terminar retira los servicios, la copia del realm y el volumen de ese proyecto temporal. El arranque manual conserva su infraestructura y sus puertos.
+El script usa los JAR generados por Maven, crea un proyecto Compose temporal con credenciales aleatorias y una copia del realm con callback en el puerto 24200. Aprovisiona las bases de user-service y training, y crea dos cuentas de prueba. Arranca ambos servicios, gateway e Ionic. Playwright verifica inicio y cierre de sesión, registro, historial, detalle, aislamiento y corrección de series por texto antes de confirmar. Al terminar retira los servicios, la copia del realm y el volumen de ese proyecto temporal. El arranque manual conserva su infraestructura y sus puertos.
 
-Para uso interactivo inicia Compose, configura training y arráncalo según la guía anterior. En terminales separadas ejecuta `./mvnw -pl backend/api-gateway spring-boot:run` y `npm start` desde `mobile-app` para el frontend. Abre [la aplicación](http://localhost:4200). La integración web usa el emisor de Keycloak en localhost y los puertos predeterminados.
+Para uso interactivo inicia Compose y aprovisiona training según la guía anterior. En la terminal que usará `user-service`, define y exporta `USER_DB_PASSWORD` como un UUID local (puedes leerlo sin eco con `IFS= read -rsp 'Contraseña de user-service: ' USER_DB_PASSWORD; printf '\n'; export USER_DB_PASSWORD`). Ejecuta `bash scripts/provision-user-db.sh`, exporta `USER_DB_URL=jdbc:postgresql://127.0.0.1:5432/users` y `USER_DB_USERNAME=user_service`, y arranca `./mvnw -pl backend/user-service spring-boot:run`. En otra terminal ejecuta `./mvnw -pl backend/api-gateway spring-boot:run`; después, desde `mobile-app`, ejecuta `npm start` para el frontend. Abre [la aplicación](http://localhost:4200). La integración web usa el emisor de Keycloak en localhost y los puertos predeterminados.
