@@ -2,6 +2,20 @@ import { gatewayOrigin } from './android-local';
 import { Injectable, inject } from '@angular/core';
 import { Session } from './session';
 
+export interface RunInput {
+  performedAt: string;
+  distanceMeters: number;
+  elapsedSeconds: number;
+  movingSeconds: number | null;
+}
+
+export interface Run extends RunInput {
+  runId: string;
+  revision: number;
+  elapsedPaceSecondsPerKm: number;
+  movingPaceSecondsPerKm: number | null;
+}
+
 export interface ExerciseSet {
   repetitions: number | null;
   weight: number | null;
@@ -126,6 +140,33 @@ export class Workouts {
   async detail(id: string) {
     await Promise.allSettled(this.pendingWrites);
     return this.request<Workout>('/' + encodeURIComponent(id));
+  }
+
+  async runs(cursor?: string) {
+    await Promise.allSettled(this.pendingWrites);
+    return this.request<{ items: Run[]; nextCursor: string | null }>(
+      '/runs' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+    );
+  }
+
+  async run(id: string) {
+    await Promise.allSettled(this.pendingWrites);
+    return this.request<Run>('/runs/' + encodeURIComponent(id));
+  }
+
+  saveRun(input: RunInput, original?: Run) {
+    const path = original ? this.runPath(original) : '/runs';
+    return this.trackWrite(
+      this.request<Run>(path, JSON.stringify(input), original ? 'PUT' : 'POST'),
+    );
+  }
+
+  removeRun(run: Run) {
+    return this.trackWrite(this.send(this.runPath(run), undefined, 'DELETE'));
+  }
+
+  private runPath(run: Run) {
+    return '/runs/' + encodeURIComponent(run.runId) + '?revision=' + run.revision;
   }
 
   private async request<T>(path: string, body?: string, method?: string): Promise<T> {

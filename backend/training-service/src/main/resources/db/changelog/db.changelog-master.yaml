@@ -186,3 +186,39 @@ databaseChangeLog:
               CREATE INDEX ix_workout_outbox_pending
                   ON workout_outbox(next_attempt_at, created_at, event_id)
                   WHERE published_at IS NULL AND NOT quarantined;
+  - changeSet:
+      id: 0006-runs
+      author: sports-platform
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE runs (
+                  id UUID PRIMARY KEY,
+                  owner TEXT NOT NULL,
+                  performed_at TIMESTAMPTZ NOT NULL,
+                  distance_meters INTEGER NOT NULL CHECK (distance_meters > 0),
+                  elapsed_seconds INTEGER NOT NULL CHECK (elapsed_seconds > 0),
+                  moving_seconds INTEGER CHECK (moving_seconds > 0 AND moving_seconds <= elapsed_seconds),
+                  revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0),
+                  source TEXT NOT NULL DEFAULT 'MANUAL'
+              );
+              CREATE INDEX ix_runs_owner_performed_id ON runs(owner, performed_at DESC, id DESC);
+              CREATE TABLE run_deletions (
+                  run_id UUID PRIMARY KEY,
+                  revision BIGINT NOT NULL CHECK (revision > 1)
+              );
+              CREATE TABLE run_outbox (
+                  event_id UUID PRIMARY KEY,
+                  run_id UUID NOT NULL,
+                  revision BIGINT NOT NULL CHECK (revision > 0),
+                  payload TEXT NOT NULL,
+                  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                  published_at TIMESTAMPTZ,
+                  quarantined BOOLEAN NOT NULL DEFAULT FALSE,
+                  UNIQUE (run_id, revision)
+              );
+              CREATE INDEX ix_run_outbox_pending
+                  ON run_outbox(next_attempt_at, created_at, event_id)
+                  WHERE published_at IS NULL AND NOT quarantined;

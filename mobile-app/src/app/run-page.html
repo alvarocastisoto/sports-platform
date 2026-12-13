@@ -1,0 +1,109 @@
+<ion-content>
+  <section class="page">
+    @if (id) {
+      <a class="link" routerLink="/historial/carrera">Volver al historial de carreras</a>
+      <h1>{{ editing() ? 'Editar carrera' : 'Carrera' }}</h1>
+    } @else {
+      <p class="eyebrow">Entrenar</p>
+      <h1>Nuevo entrenamiento</h1>
+      <app-sport-switch base="/entrenar" [running]="true" />
+    }
+    @if (editing()) {
+      <div class="split">
+        <form (ngSubmit)="save()" ngNativeValidate>
+          <fieldset class="stack" [disabled]="busy()">
+            <div class="panel stack">
+              <h2>Datos de la carrera</h2>
+              <label
+                >Fecha y hora local de inicio
+                <input type="datetime-local" step="1" name="date" [(ngModel)]="date" required />
+              </label>
+              <label
+                >Distancia (km)
+                <input
+                  inputmode="decimal"
+                  name="distance"
+                  [(ngModel)]="kilometers"
+                  placeholder="5,25"
+                  required
+                />
+              </label>
+              <label
+                >Duración total
+                <input name="elapsed" [(ngModel)]="elapsed" placeholder="30:00" required />
+              </label>
+              <label
+                >Tiempo en movimiento (opcional)
+                <input name="moving" [(ngModel)]="moving" placeholder="28:15" />
+              </label>
+            </div>
+            <div class="row actions">
+              @if (id) {
+                <button type="button" class="quiet" (click)="editing.set(false); error.set('')">
+                  Cancelar
+                </button>
+              }
+              <button type="submit">
+                {{ busy() ? 'Guardando…' : id ? 'Guardar cambios' : 'Guardar carrera' }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+        <aside class="panel">
+          <h2>Cómo anotar los tiempos</h2>
+          <p>Usa minutos y segundos (30:00) u horas, minutos y segundos (1:30:00).</p>
+          <p>
+            Incluye las pausas en la duración total. Si conoces el tiempo en movimiento, añádelo
+            para ver también ese ritmo.
+          </p>
+        </aside>
+      </div>
+    } @else if (run(); as item) {
+      <div class="split">
+        <article class="panel">
+          <p class="eyebrow">Carrera registrada</p>
+          <h2>{{ item.performedAt | date: 'dd/MM/yyyy · HH:mm:ss' }}</h2>
+          <div class="row">
+            Distancia <strong>{{ item.distanceMeters / 1000 }} km</strong>
+          </div>
+          <div class="row">
+            Duración total <strong>{{ duration(item.elapsedSeconds) }}</strong>
+          </div>
+          <div class="row">
+            Ritmo medio total <strong>{{ pace(item.elapsedPaceSecondsPerKm) }}</strong>
+          </div>
+          @if (item.movingSeconds != null && item.movingPaceSecondsPerKm != null) {
+            <div class="row">
+              Tiempo en movimiento <strong>{{ duration(item.movingSeconds) }}</strong>
+            </div>
+            <div class="row">
+              Ritmo en movimiento <strong>{{ pace(item.movingPaceSecondsPerKm) }}</strong>
+            </div>
+          }
+        </article>
+        <aside class="panel stack">
+          @if (confirming()) {
+            <p role="alert">¿Eliminar esta carrera? No se puede deshacer.</p>
+            <button class="quiet" [disabled]="busy()" (click)="confirming.set(false)">
+              Cancelar
+            </button>
+            <button class="link danger" [disabled]="busy()" (click)="remove(item)">
+              Confirmar eliminación
+            </button>
+          } @else {
+            <button (click)="edit(item)">Editar carrera</button>
+            <button class="link danger" (click)="confirming.set(true)">Eliminar carrera</button>
+          }
+        </aside>
+      </div>
+    } @else if (!error()) {
+      <p role="status">Cargando carrera…</p>
+    }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+      @if (id) {
+        <button class="quiet" (click)="ionViewWillEnter()">Recargar carrera</button>
+      }
+    }
+  </section>
+</ion-content>

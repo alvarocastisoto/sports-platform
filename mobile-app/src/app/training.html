@@ -4,6 +4,7 @@
   @if (original()) {
     <button class="link" [disabled]="busy()" (click)="cancel.emit()">Cancelar edición</button>
   }
+  <ng-content />
   <div class="split">
     <aside class="stack">
       <details class="panel">

@@ -1,3 +1,4 @@
+import { SportSwitch } from './sport-switch';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,12 +9,13 @@ import { WorkoutForm } from './training';
 import { Summary, Workout, WorkoutError, Workouts } from './workouts';
 
 @Component({
-  imports: [IonContent, IonIcon, RouterLink, SessionList],
+  imports: [SportSwitch, IonContent, IonIcon, RouterLink, SessionList],
   template: `
     <ion-content>
       <section class="page">
-        <p class="eyebrow">Diario de fuerza</p>
+        <p class="eyebrow">Diario deportivo</p>
         <h1>Historial</h1>
+        <app-sport-switch base="/historial" />
         <div class="split">
           <div class="panel">
             @if (items().length) {
@@ -101,7 +103,7 @@ export class History {
           <h1>Entrenamiento</h1>
           <div class="split">
             <aside class="panel">
-              <p class="eyebrow">Sesión registrada</p>
+              <p class="eyebrow">Fuerza · Sesión registrada</p>
               <h2>{{ session.performedAt | date: 'dd/MM/yyyy · HH:mm' }}</h2>
               <div class="stack">
                 @if (deleteError()) {

@@ -10,6 +10,10 @@ La migración 0005 añade una fila única por sesión y revisión sin FK a la se
 
 El cliente idempotente espera `acks=all` con 5 s para obtener metadatos o búfer, 10 s de entrega y 12 s de espera del futuro. Solo la confirmación permite marcar la fila. Si el proceso cae antes de confirmar PostgreSQL, el registro vuelve a ser elegible con idéntico contenido e identificador. La entrega es al menos una vez, sujeta a recuperación de la infraestructura y atención a cuarentena. Una réplica local no garantiza supervivencia a pérdida de disco.
 
+## Extensión a carreras en KAN-36
+
+La migración 0006 añade una cola independiente para [carreras v1](../contracts.md#eventos-de-carrera-v1). Así un publicador anterior de fuerza nunca lee datos de carrera. Las dos colas reutilizan el algoritmo de entrega, caducidad y recuperación. Los indicadores de carrera son `runPublicationJob`, `training.run.outbox.acks` y `training.run.outbox.failures`. Para consultar, reactivar o reconstruir carreras con las sentencias anteriores, sustituir `workout_outbox`, `workouts`, `workout_deletions` y `workout_id` por `run_outbox`, `runs`, `run_deletions` y `run_id` respectivamente. Ambos trabajos comparten los indicadores de configuración de publicación y carga histórica.
+
 ## Operación y recuperación
 
 - En Compose se usa Apache Kafka 4.4.0 en KRaft con un nodo, volumen y creación automática de topics. El listener externo se limita a loopback. En producción hay que precrear `training.workouts.v1`, aplicar TLS, autenticación, ACL de escritura solo para training y lectura solo para consumidores autorizados, replicación suficiente y mínimo de réplicas sincronizadas. Configurar al menos 4 MiB por mensaje en broker, réplicas y consumidor para las 10 000 series admitidas.

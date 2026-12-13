@@ -9,6 +9,50 @@ async function login(page: Page, username: string) {
   await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
 }
 
+test('carrera manual con pausas, edición, aislamiento e historial por deporte', async ({ browser, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await login(page, 'athlete-one');
+  await page.getByRole('link', { name: 'Entrenar', exact: true }).click();
+  await page.getByRole('link', { name: 'Carrera', exact: true }).click();
+  await page.getByLabel('Fecha y hora local de inicio').fill('2026-03-05T07:29:23');
+  await page.getByLabel('Distancia (km)').fill('5,25');
+  await page.getByLabel('Duración total').fill('26:15');
+  const moving = page.getByLabel('Tiempo en movimiento (opcional)');
+  await moving.fill('26:16');
+  const save = page.getByRole('button', { name: 'Guardar carrera' });
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('no puede superar');
+  await moving.fill('24:30');
+  await save.click();
+  await expect(page.getByText('5:00 min/km', { exact: true })).toBeVisible();
+  await expect(page.getByText('4:40 min/km', { exact: true })).toBeVisible();
+  await expect(page.getByText('05/03/2026 · 07:29:23')).toBeVisible();
+
+  const other = await browser.newPage();
+  try {
+    await login(other, 'athlete-two');
+    await other.getByRole('link', { name: 'Ver carreras' }).click();
+    await expect(other.getByText('Aún no has registrado carreras.')).toBeVisible();
+  } finally {
+    await other.close();
+  }
+
+  await page.getByRole('link', { name: 'Historial', exact: true }).click();
+  await page.getByRole('link', { name: 'Carrera', exact: true }).click();
+  await page.getByRole('link', { name: /5.25 km/ }).click();
+  await page.getByRole('button', { name: 'Editar carrera' }).click();
+  const editor = page.locator('form:visible');
+  await editor.getByLabel('Tiempo en movimiento (opcional)').fill('');
+  await editor.getByLabel('Duración total').fill('31:30');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText('6:00 min/km', { exact: true })).toBeVisible();
+  await expect(page.getByText('Ritmo en movimiento', { exact: false })).not.toBeVisible();
+  await page.getByRole('button', { name: 'Eliminar carrera' }).click();
+  await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
+  await expect(page.getByText('Aún no has registrado carreras.')).toBeVisible();
+});
+
 test('inicio y cierre de sesión OIDC', async ({ page }) => {
   await login(page, 'athlete-one');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();

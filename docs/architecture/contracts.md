@@ -140,6 +140,38 @@ Training publica JSON UTF-8 en `training.workouts.v1` con el UUID de sesión com
 - `occurredAt` indica la generación del hecho en UTC, también durante una carga histórica. `performedAt` es el instante deportivo. El UUID del evento se conserva en reintentos. Deduplicar por `eventId` y aplicar solo revisiones mayores por `workoutId`, incluso tras un salto de revisión. No asumir orden de llegada ni reactivar sesiones borradas.
 - `schemaVersion` es independiente de la revisión. Admitir campos opcionales nuevos en v1 e ignorar los desconocidos. Un cambio incompatible requiere otra versión y topic, con transición coordinada de consumidores.
 
+## Carreras manuales v1
+
+Training expone `/api/v1/workouts/runs`. El recurso identifica el deporte y comparte la autenticación y las reglas de propiedad de fuerza. Cada historial se pagina por separado. La migración 0006 guarda el origen `MANUAL` en el servidor. KAN-37 podrá reutilizar la representación normalizada de distancia, inicio y tiempos para FIT, GPX y TCX. La identificación externa, deduplicación y autorización de importación corresponden al futuro flujo de integración.
+
+| Operación relativa | Respuesta |
+| --- | --- |
+| `POST` | 201 con detalle y Location |
+| `GET ?limit=20&cursor=…` | 200 con `items` de detalle y `nextCursor` opaco o nulo. Omitir cursor al inicio. Límite de 1 a 100, por defecto 20, orden descendente por inicio y UUID |
+| `GET /{runId}` | 200 con detalle |
+| `PUT /{runId}?revision=N` | 200 con sustitución completa y revisión incrementada |
+| `DELETE /{runId}?revision=N` | 204 y revisión terminal |
+
+Ejemplo sintético para alta o edición
+
+```json
+{"performedAt":"2026-03-05T07:29:23+01:00","distanceMeters":5250,"elapsedSeconds":1575,"movingSeconds":1470}
+```
+
+El inicio requiere fecha, hora y desplazamiento ISO y se devuelve en UTC (años 0001 a 9999). Ionic usa la hora local del dispositivo. La distancia y la duración total con pausas son enteros positivos de 32 bits. El tiempo en movimiento se admite ausente o nulo y, si se proporciona, debe ser positivo y como máximo igual a la duración total. Ionic acepta km con coma o punto y hasta tres decimales y tiempos en mm:ss o h:mm:ss.
+
+El detalle añade `runId`, `revision` desde 1, `elapsedPaceSecondsPerKm` y `movingPaceSecondsPerKm`. El servidor calcula cada ritmo como 1000 × segundos del tipo correspondiente / metros. El ejemplo devuelve 300 y 280 s/km. Sin tiempo en movimiento, ese tiempo y su ritmo son nulos. Solo la presentación redondea al segundo.
+
+Los errores son 400 `INVALID_REQUEST` para datos o paginación inválidos, 401 sin autenticación, 404 `RUN_NOT_FOUND` para carreras ajenas o inexistentes y 409 `RUN_REVISION_CONFLICT` si la revisión positiva enviada ha quedado obsoleta.
+
+## Eventos de carrera v1
+
+Kafka usa `training.runs.v1`, clave textual UUID de carrera y JSON UTF-8. Fuerza conserva `training.workouts.v1` y sus mensajes. Los tres hechos de carrera incluyen `eventId` UUID estable en reintentos, `eventType`, `schemaVersion` 1, `occurredAt` UTC, `runId` y `revision`.
+
+- `RunRecorded` y `RunUpdated` añaden la instantánea completa con `subjectId`, `performedAt` UTC, `distanceMeters`, `elapsedSeconds` y, solo si se conoce, `movingSeconds`. La ausencia en una actualización elimina el valor anterior.
+- `RunDeleted` solo contiene los seis campos comunes. El borrado es terminal incluso si llega antes que el alta.
+- La entrega admite duplicados y desorden. Deduplicar por evento y conservar la mayor revisión por carrera. Para agregados, aplicar las [reglas de cobertura y ritmo](analytics.md) sobre las medidas originales.
+
 ## Perfil propio (user-service)
 
 `GET /api/v1/users/me` devuelve `200` con el perfil del sujeto autenticado. Si aún no lo ha guardado, responde con estos valores sin crear una fila:

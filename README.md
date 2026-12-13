@@ -93,6 +93,8 @@ El acceso administrativo inicial usa `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD
 
 ## Aplicación móvil
 
+En Entrenar e Historial elige Fuerza o Carrera. Para registrar una [carrera manual](docs/architecture/contracts.md#carreras-manuales-v1), indica la hora local, los kilómetros y la duración total. El tiempo en movimiento es opcional. Abre el detalle para consultar ritmos, corregir datos o confirmar la eliminación.
+
 Consulta el [arranque web y la configuración de Capacitor](mobile-app/README.md).
 
 ## Integración continua

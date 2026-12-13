@@ -13,6 +13,7 @@ import {
   WorkoutError,
   Workouts,
 } from './workouts';
+import { SportSwitch } from './sport-switch';
 
 function newSet(): ExerciseSet {
   return { repetitions: null, weight: null, weightUnit: 'kg', weightMode: 'TOTAL', rpe: null };
@@ -212,8 +213,14 @@ export class WorkoutForm {
 }
 
 @Component({
-  imports: [IonContent, WorkoutForm],
-  template: `<ion-content><app-workout-form (saved)="show($event)" /></ion-content>`,
+  imports: [IonContent, WorkoutForm, SportSwitch],
+  template: `
+    <ion-content>
+      <app-workout-form (saved)="show($event)">
+        <app-sport-switch base="/entrenar" />
+      </app-workout-form>
+    </ion-content>
+  `,
 })
 export class Training {
   private readonly router = inject(Router);
