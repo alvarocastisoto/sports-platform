@@ -140,29 +140,6 @@ Training publica JSON UTF-8 en `training.workouts.v1` con el UUID de sesión com
 - `occurredAt` indica la generación del hecho en UTC, también durante una carga histórica. `performedAt` es el instante deportivo. El UUID del evento se conserva en reintentos. Deduplicar por `eventId` y aplicar solo revisiones mayores por `workoutId`, incluso tras un salto de revisión. No asumir orden de llegada ni reactivar sesiones borradas.
 - `schemaVersion` es independiente de la revisión. Admitir campos opcionales nuevos en v1 e ignorar los desconocidos. Un cambio incompatible requiere otra versión y topic, con transición coordinada de consumidores.
 
-## Perfil propio (user-service)
-
-`GET /api/v1/users/me` devuelve `200` con el perfil del sujeto autenticado. Si aún no lo ha guardado, responde con estos valores sin crear una fila:
-
-```json
-{ "timeZone": "UTC", "unitSystem": "METRIC", "sports": [], "goals": [] }
-```
-
-`PUT /api/v1/users/me` crea o sustituye el perfil completo en una operación atómica. Devuelve `200` con los datos guardados. Los cuatro campos son obligatorios:
-
-```json
-{
-  "timeZone": "Europe/Madrid",
-  "unitSystem": "METRIC",
-  "sports": ["Natación", "Carrera"],
-  "goals": ["Nadar dos veces por semana", "Correr 5 km"]
-}
-```
-
-La zona debe pertenecer al catálogo IANA del JDK. Las unidades admitidas son `METRIC` (kg, km) e `IMPERIAL` (lb, mi). Cada lista conserva el orden y admite hasta 10 textos de una sola línea, sin caracteres de control, de hasta 50 caracteres por deporte y 200 por objetivo. Se eliminan los espacios exteriores y se rechazan entradas vacías o repetidas. Para borrar una lista, envía `[]`.
-
-Los campos desconocidos, incluidos identificadores de usuario, y los valores inválidos devuelven `400` con código `INVALID_PROFILE`. Sin un Bearer válido se recibe `401`. Solo el `sub` verificado identifica al propietario. El servicio guarda las preferencias sin modificar las sesiones ni consultar la base de training.
-
 ## Carreras manuales v1
 
 Training expone `/api/v1/workouts/runs`. El recurso identifica el deporte y comparte la autenticación y las reglas de propiedad de fuerza. Cada historial se pagina por separado. La migración 0006 guarda el origen `MANUAL` en el servidor. KAN-37 podrá reutilizar la representación normalizada de distancia, inicio y tiempos para FIT, GPX y TCX. La identificación externa, deduplicación y autorización de importación corresponden al futuro flujo de integración.
@@ -194,3 +171,26 @@ Kafka usa `training.runs.v1`, clave textual UUID de carrera y JSON UTF-8. Fuerza
 - `RunRecorded` y `RunUpdated` añaden la instantánea completa con `subjectId`, `performedAt` UTC, `distanceMeters`, `elapsedSeconds` y, solo si se conoce, `movingSeconds`. La ausencia en una actualización elimina el valor anterior.
 - `RunDeleted` solo contiene los seis campos comunes. El borrado es terminal incluso si llega antes que el alta.
 - La entrega admite duplicados y desorden. Deduplicar por evento y conservar la mayor revisión por carrera. Para agregados, aplicar las [reglas de cobertura y ritmo](analytics.md) sobre las medidas originales.
+
+## Perfil propio (user-service)
+
+`GET /api/v1/users/me` devuelve `200` con el perfil del sujeto autenticado. Si aún no lo ha guardado, responde con estos valores sin crear una fila:
+
+```json
+{ "timeZone": "UTC", "unitSystem": "METRIC", "sports": [], "goals": [] }
+```
+
+`PUT /api/v1/users/me` crea o sustituye el perfil completo en una operación atómica. Devuelve `200` con los datos guardados. Los cuatro campos son obligatorios:
+
+```json
+{
+  "timeZone": "Europe/Madrid",
+  "unitSystem": "METRIC",
+  "sports": ["Natación", "Carrera"],
+  "goals": ["Nadar dos veces por semana", "Correr 5 km"]
+}
+```
+
+La zona debe pertenecer al catálogo IANA del JDK. Las unidades admitidas son `METRIC` (kg, km) e `IMPERIAL` (lb, mi). Cada lista conserva el orden y admite hasta 10 textos de una sola línea, sin caracteres de control, de hasta 50 caracteres por deporte y 200 por objetivo. Se eliminan los espacios exteriores y se rechazan entradas vacías o repetidas. Para borrar una lista, envía `[]`.
+
+Los campos desconocidos, incluidos identificadores de usuario, y los valores inválidos devuelven `400` con código `INVALID_PROFILE`. Sin un Bearer válido se recibe `401`. Solo el `sub` verificado identifica al propietario. El servicio guarda las preferencias sin modificar las sesiones ni consultar la base de training.
