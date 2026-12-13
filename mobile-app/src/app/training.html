@@ -14,8 +14,8 @@
           />
         </summary>
         <p>
-          Escribe un ejercicio por línea. Indica series, repeticiones, peso en kg o lb y carga total
-          o por mancuerna.
+          Separa ejercicios con un salto de línea o punto y coma. Indica kg o lb y carga total o por
+          mancuerna.
         </p>
         <label
           >Texto del entrenamiento
@@ -25,7 +25,7 @@
             rows="3"
             maxlength="20000"
             [disabled]="busy()"
-            placeholder="Press de banca: 3x8 @ 42,5 kg total RPE 8"
+            placeholder="Press banca 10/8/6 con 80 kg total RPE 8"
           ></textarea>
         </label>
         <button type="button" class="quiet" (click)="preview()" [disabled]="!text.trim() || busy()">
@@ -43,6 +43,17 @@
             }
           </div>
         }
+        <details>
+          <summary>Ejemplos de series y correcciones</summary>
+          <p>Combina series con «Curl 8x20 kg y 10/9/8 con 17,5 kg por mancuerna».</p>
+          <p>Para corregir el borrador, escribe un cambio cada vez.</p>
+          <ul>
+            <li>Cambia ejercicio 1 por Remo</li>
+            <li>Corrige ejercicio 1 serie 2 a 8 repeticiones</li>
+            <li>Cambia ejercicio 1 serie 2 a 20 kg</li>
+          </ul>
+          <p>Al cambiar el peso se mantiene la modalidad.</p>
+        </details>
       </details>
       @if (text.trim()) {
         <p class="hint">Prepara la vista previa o borra el texto para poder guardar.</p>
@@ -51,7 +62,12 @@
         <p role="status">Vista previa editable. Revisa la fecha y cada serie antes de confirmar.</p>
       }
     </aside>
-    <form #form="ngForm" (ngSubmit)="save(form)" ngNativeValidate>
+    <form
+      #form="ngForm"
+      (keydown.enter)="preventImplicitSave($event)"
+      (ngSubmit)="save(form)"
+      ngNativeValidate
+    >
       <fieldset class="stack" [disabled]="busy()">
         <label class="panel date"
           >Fecha y hora local<input type="datetime-local" name="date" [(ngModel)]="date" required
@@ -78,10 +94,20 @@
                 pattern=".*\S.*"
               />
             </label>
+            @if (pendingChoice.has(exercise)) {
+              <p role="alert">
+                Hay varias coincidencias. Elige una en el catálogo o confirma el nombre escrito.
+              </p>
+              <button type="button" class="quiet" (click)="pendingChoice.delete(exercise)">
+                Mantener el nombre escrito
+              </button>
+            }
             <app-exercise-picker
               [exerciseId]="exercise.exerciseId"
               (selected)="
-                exercise.exerciseName = $event.name; exercise.exerciseId = $event.exerciseId
+                exercise.exerciseName = $event.name;
+                exercise.exerciseId = $event.exerciseId;
+                pendingChoice.delete(exercise)
               "
             />
             @for (set of exercise.sets; track $index; let j = $index) {
@@ -145,7 +171,7 @@
           <button type="button" class="quiet" (click)="addExercise()">
             <ion-icon [icon]="add" aria-hidden="true" /> Añadir ejercicio
           </button>
-          <button type="submit" [disabled]="!!text.trim() || busy() || conflict()">
+          <button type="submit" [disabled]="!!text.trim() || busy() || conflict() || needsChoice()">
             {{
               saving()
                 ? 'Guardando…'

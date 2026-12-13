@@ -38,7 +38,26 @@ La vista previa y el registro manual resuelven `exerciseName` con las mismas reg
 
 Requiere el mismo Bearer que el registro. Recibe `{"text":"Remo: 2x10 @ 12,5 kg por mancuerna"}`. Devuelve `200` con `exercises` en el formato de creación e `issues` con el número de línea (desde 1) y un mensaje por entrada inválida. El texto admite hasta 20 000 caracteres, 100 líneas y 300 caracteres por línea. Se ignoran líneas en blanco. La unidad y la modalidad son obligatorias. Se admite punto o coma decimal y la notación compacta `Remo 2x10 12.5 kg por mancuerna`.
 
-La vista previa no modifica la base de datos. El cliente conserva el texto y pide corregir cualquier diagnóstico antes de incorporar las series. La fecha y las correcciones se confirman al guardar mediante la operación siguiente.
+El parser determinista admite hasta 100 ejercicios separados por saltos de línea o punto y coma. El punto final es opcional. Para nombres con números separados por espacios usa la sintaxis con dos puntos y `@`, por ejemplo `Remo 2: 3x8 @ 40 kg total`.
+
+| Texto | Interpretación |
+| --- | --- |
+| `Press banca 10/8/6 con 80 kg total` | Tres series de 10, 8 y 6 repeticiones con la misma carga. |
+| `Curl alterno 8x20 kg y 10/9/8 con 17,5 kg por mancuerna` | Una serie de 8 con 20 y tres con 17,5 por mancuerna. |
+| `Remo 3x10 con 60 lb total RPE 8 y 6 con 65 lb total` | Tres series con RPE 8 y una sin RPE. |
+| `Prensa 3x10 con 60 kg por lado` | Pide sustituir la carga por el total real con unidad. Se desconoce la resistencia de la máquina. |
+
+Cada grupo unido por «y» necesita su unidad. Se admite una modalidad común al final o una por grupo. Si falta, se pide concretar `total` o `por mancuerna`, incluso si el catálogo identifica el ejercicio. El atajo repeticiones×peso se admite solo entre grupos, con hasta dos cifras enteras de carga para evitar separadores omitidos. En caso de duda escribe `8 con 120 kg total`. El RPE explícito se aplica solo al grupo correspondiente.
+
+El cliente conserva el texto y todo el borrador si hay incidencias. Reintentar una entrada fallida no incorpora duplicados. Una entrada válida añade ejercicios, sin reemplazar ediciones manuales. La respuesta incluye `ambiguousExercises`, una lista de posiciones desde 1 dentro de los ejercicios devueltos que tienen varias coincidencias exactas. El formulario pide elegir una variante o confirmar el nombre escrito.
+
+Una petición de corrección devuelve `exercises` vacío y `correction` con el destino y el cambio. Los índices empiezan en 1 y corresponden al borrador visible. Se admite una corrección por petición.
+
+- `Cambia ejercicio 1 por Remo` devuelve `exerciseNumber`, `exerciseName` y el `exerciseId` si hay coincidencia única. En este caso `ambiguousExercises` se refiere al destino del borrador. Para nombres con cifras o símbolos especiales usa el campo manual.
+- `Corrige ejercicio 1 serie 2 a 8 repeticiones` devuelve `exerciseNumber`, `setNumber` y `repetitions`.
+- `Cambia ejercicio 1 serie 2 a 17,5 kg` devuelve `exerciseNumber`, `setNumber`, `weight` y `weightUnit`. Conserva la modalidad de la serie.
+
+Los campos de corrección no aplicables quedan nulos. El cliente valida que existe el destino antes de aplicar el cambio. La vista previa nunca escribe en la base de datos. El alta o la edición con revisión se envía al confirmar desde el formulario.
 
 ### `POST /api/v1/workouts`
 

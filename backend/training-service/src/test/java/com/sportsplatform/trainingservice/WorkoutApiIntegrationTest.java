@@ -368,6 +368,37 @@ class WorkoutApiIntegrationTest {
     }
 
     @Test
+    void previewsVariableLoadsAndResolvesCorrectionsOnlyInTheOwnersCatalog() throws Exception {
+        var owner = jwt().jwt(token -> token.subject("draft-owner"));
+        String location = mvc.perform(post(CATALOG).with(owner).contentType("application/json").content(PRESS))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String id = location.substring(CATALOG.length() + 1);
+        String change = "{\"text\":\"Cambia ejercicio 2 por Triceps\"}";
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(WORKOUTS + "/preview").with(owner).contentType("application/json").content("""
+                    {"text":"Triceps 8x20 kg y 10/9/8 con 17,5 kg por mancuerna RPE 8"}
+                    """))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].exerciseId").value(id))
+                    .andExpect(jsonPath("$.exercises[0].sets.length()").value(4))
+                    .andExpect(jsonPath("$.exercises[0].sets[2].repetitions").value(9))
+                    .andExpect(jsonPath("$.exercises[0].sets[2].weight").value(17.5))
+                    .andExpect(jsonPath("$.exercises[0].sets[0].rpe").doesNotExist());
+        }
+        mvc.perform(post(WORKOUTS + "/preview").with(owner).contentType("application/json").content(change))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.correction.exerciseId").value(id));
+        mvc.perform(post(WORKOUTS + "/preview").with(jwt().jwt(token -> token.subject("draft-other")))
+                        .contentType("application/json").content(change))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.correction.exerciseId").doesNotExist());
+        mvc.perform(post(CATALOG).with(owner).contentType("application/json").content(PRESS.replace("Sentado", "De pie")))
+                .andExpect(status().isCreated());
+        mvc.perform(post(WORKOUTS + "/preview").with(owner).contentType("application/json").content(change))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.correction.exerciseId").doesNotExist())
+                .andExpect(jsonPath("$.ambiguousExercises[0]").value(2));
+        assertEquals(0, jdbc.sql("SELECT COUNT(*) FROM workouts WHERE owner = 'draft-owner'")
+                .query(Integer.class).single());
+    }
+
+    @Test
     void previewsValidLinesAndIssuesWithoutPersistingAnything() throws Exception {
         String owner = "preview-owner";
         Integer before = jdbc.sql("SELECT COUNT(*) FROM workouts WHERE owner = :owner")

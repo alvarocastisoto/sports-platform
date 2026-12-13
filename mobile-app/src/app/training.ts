@@ -4,7 +4,15 @@ import { Router } from '@angular/router';
 import { createOutline, chevronDownOutline, addOutline } from 'ionicons/icons';
 import { IonContent, IonIcon } from '@ionic/angular';
 import { ExercisePicker } from './exercise-picker';
-import { Exercise, ExerciseSet, Preview, Workout, WorkoutError, Workouts } from './workouts';
+import {
+  DraftCorrection,
+  Exercise,
+  ExerciseSet,
+  Preview,
+  Workout,
+  WorkoutError,
+  Workouts,
+} from './workouts';
 
 function newSet(): ExerciseSet {
   return { repetitions: null, weight: null, weightUnit: 'kg', weightMode: 'TOTAL', rpe: null };
@@ -66,25 +74,17 @@ export class WorkoutForm {
         this.issues.set(result.issues);
         return;
       }
-      const first = this.exercises[0];
-      const set = first.sets[0];
-      const empty =
-        this.exercises.length === 1 &&
-        !first.exerciseName &&
-        first.sets.length === 1 &&
-        set.repetitions == null &&
-        set.weight == null &&
-        set.rpe == null &&
-        set.weightMode === 'TOTAL' &&
-        set.weightUnit === 'kg';
-      const combined = empty ? result.exercises : [...this.exercises, ...result.exercises];
-      if (combined.length > 100 || !result.exercises.length) {
-        this.issues.set([
-          { line: 0, message: 'La sesión debe contener entre 1 y 100 ejercicios.' },
-        ]);
+      const ambiguous = result.ambiguousExercises ?? [];
+      if (result.correction) {
+        if (!this.correct(result.correction, ambiguous)) {
+          this.issues.set([
+            { line: 1, message: 'Comprueba el número de ejercicio y de serie en el borrador.' },
+          ]);
+          return;
+        }
+      } else if (!this.append(result.exercises, ambiguous)) {
         return;
       }
-      this.exercises = combined;
       this.text = '';
       this.reviewing.set(true);
     } catch {
@@ -96,6 +96,58 @@ export class WorkoutForm {
     }
   }
 
+  protected readonly pendingChoice = new WeakSet<Exercise>();
+
+  protected needsChoice() {
+    return this.exercises.some((exercise) => this.pendingChoice.has(exercise));
+  }
+
+  private correct(change: DraftCorrection, ambiguous: number[]) {
+    const exercise = this.exercises[change.exerciseNumber - 1];
+    if (!exercise) return false;
+    if (change.exerciseName) {
+      exercise.exerciseName = change.exerciseName;
+      exercise.exerciseId = change.exerciseId;
+      this.pendingChoice.delete(exercise);
+      if (ambiguous.includes(change.exerciseNumber)) this.pendingChoice.add(exercise);
+      return true;
+    }
+    if (!change.setNumber) return false;
+    const set = exercise.sets[change.setNumber - 1];
+    if (!set) return false;
+    if (change.repetitions != null) {
+      set.repetitions = change.repetitions;
+    } else if (change.weight != null && change.weightUnit) {
+      set.weight = change.weight;
+      set.weightUnit = change.weightUnit;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  private append(incoming: Exercise[], ambiguous: number[]) {
+    const first = this.exercises[0];
+    const set = first.sets[0];
+    const empty =
+      this.exercises.length === 1 &&
+      !first.exerciseName &&
+      first.sets.length === 1 &&
+      set.repetitions == null &&
+      set.weight == null &&
+      set.rpe == null &&
+      set.weightMode === 'TOTAL' &&
+      set.weightUnit === 'kg';
+    const combined = empty ? incoming : [...this.exercises, ...incoming];
+    if (combined.length > 100 || !incoming.length) {
+      this.issues.set([{ line: 0, message: 'La sesión debe contener entre 1 y 100 ejercicios.' }]);
+      return false;
+    }
+    this.exercises = combined;
+    for (const number of ambiguous) this.pendingChoice.add(incoming[number - 1]);
+    return true;
+  }
+
   protected addExercise() {
     this.exercises.push(newExercise());
   }
@@ -104,8 +156,20 @@ export class WorkoutForm {
     exercise.sets.push(newSet());
   }
 
+  protected preventImplicitSave(event: Event) {
+    if (event.target instanceof HTMLInputElement) event.preventDefault();
+  }
+
   protected async save(form: NgForm) {
-    if (this.busy() || this.conflict() || this.text.trim() || form.invalid || !this.date) return;
+    if (
+      this.busy() ||
+      this.conflict() ||
+      this.needsChoice() ||
+      this.text.trim() ||
+      form.invalid ||
+      !this.date
+    )
+      return;
     this.saving.set(true);
     this.error.set('');
     const original = this.original();

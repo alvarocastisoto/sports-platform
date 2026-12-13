@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
 import { History } from './history';
 import { Home } from './section-page';
-import { Training } from './training';
+import { Training, WorkoutForm } from './training';
 import { Exercise, HistoryPage, Workouts } from './workouts';
 
 const last = { workoutId: 'last', performedAt: '2026-03-02T10:00:00Z' };
@@ -87,6 +87,47 @@ describe('Strength diary', () => {
     expect(list.mock.calls.slice(-2)).toEqual([['page2'], ['page2']]);
     expect(host.querySelectorAll('app-session-list a')).toHaveLength(2);
     expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('requires a choice for a duplicate alias even after correcting a saved session', async () => {
+    const original = {
+      ...last,
+      revision: 3,
+      exercises: [{ ...exercise, exerciseId: 'old' }],
+    };
+    preview.mockResolvedValueOnce({
+      exercises: [],
+      issues: [],
+      ambiguousExercises: [1],
+      correction: {
+        exerciseNumber: 1,
+        setNumber: null,
+        exerciseName: 'Press',
+        exerciseId: null,
+        repetitions: null,
+        weight: null,
+        weightUnit: null,
+      },
+    });
+    const fixture = TestBed.createComponent(WorkoutForm);
+    fixture.componentRef.setInput('original', original);
+    const host: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    const text = host.querySelector('textarea')!;
+    text.value = 'Cambia ejercicio 1 por Press';
+    text.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    host.querySelector<HTMLButtonElement>('details button')!.click();
+    await fixture.whenStable();
+    expect(host.querySelector<HTMLInputElement>('article > label input')!.value).toBe('Press');
+    expect(host.querySelector<HTMLInputElement>('article input[step="0.001"]')!.value).toBe('12');
+    expect(original.exercises[0].exerciseName).toBe('Remo');
+    expect(host.textContent).not.toContain('Del catálogo');
+    const save = host.querySelector<HTMLButtonElement>('[type=submit]')!;
+    expect(save.disabled).toBe(true);
+    host.querySelector<HTMLButtonElement>('article > button.quiet')!.click();
+    await fixture.whenStable();
+    expect(save.disabled).toBe(false);
   });
 
   it.each([

@@ -121,8 +121,8 @@ class ExerciseCatalog {
     }
 
     UUID resolve(String owner, ExerciseInput exercise) {
-        String key = normalize(exercise.exerciseName());
         if (exercise.exerciseId() != null) {
+            String key = normalize(exercise.exerciseName());
             CatalogExercise selected = get(owner, exercise.exerciseId());
             if (!normalize(selected.name()).equals(key)
                     && selected.aliases().stream().noneMatch(alias -> normalize(alias).equals(key))) {
@@ -131,7 +131,12 @@ class ExerciseCatalog {
             return selected.exerciseId();
         }
 
-        List<UUID> matches = jdbc.sql("""
+        List<UUID> matches = exactMatches(owner, exercise.exerciseName());
+        return matches.size() == 1 ? matches.getFirst() : null;
+    }
+
+    List<UUID> exactMatches(String owner, String name) {
+        return jdbc.sql("""
                         SELECT e.id FROM exercise_catalog e
                         WHERE e.owner = :owner AND e.active
                           AND (e.normalized_name = :key OR EXISTS (
@@ -139,8 +144,7 @@ class ExerciseCatalog {
                               WHERE a.exercise_id = e.id AND a.normalized_alias = :key))
                         LIMIT 2
                         """)
-                .param("owner", owner).param("key", key).query(UUID.class).list();
-        return matches.size() == 1 ? matches.getFirst() : null;
+                .param("owner", owner).param("key", normalize(name)).query(UUID.class).list();
     }
 
     private static String normalize(String value) {

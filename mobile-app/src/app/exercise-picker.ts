@@ -11,7 +11,9 @@ import { CatalogExercise, Workouts } from './workouts';
       <p role="status">
         Del catálogo
         @if (selection(); as selected) {
-          {{ selected.variant }} {{ selected.equipment }}
+          @if (selected.exerciseId === exerciseId()) {
+            {{ selected.variant }} {{ selected.equipment }}
+          }
         }
       </p>
     }
