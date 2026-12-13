@@ -15,6 +15,7 @@ const environment = {
   KEYCLOAK_DB_PASSWORD: randomUUID(),
   KEYCLOAK_ADMIN: "test-admin",
   KEYCLOAK_ADMIN_PASSWORD: randomUUID(),
+  USER_DB_PASSWORD: randomUUID(),
   KEYCLOAK_PORT: "28180",
   SPORTS_REALM_FILE: realmFile,
   POSTGRES_PORT: "25432",
@@ -144,13 +145,35 @@ try {
     ],
     sql + "\nALTER ROLE training_service PASSWORD '" + dbPassword + "';\n",
   );
+  const userSql = readFileSync("scripts/provision-user-db.sql", "utf8");
+  compose(
+    [
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+    ],
+    "\\set user_password " + environment.USER_DB_PASSWORD + "\n" + userSql,
+  );
   await provisionUsers();
   service("training-service", 28082, {
     TRAINING_DB_USERNAME: "training_service",
     TRAINING_DB_PASSWORD: dbPassword,
     TRAINING_DB_URL: "jdbc:postgresql://127.0.0.1:25432/training",
   });
+  service("user-service", 28081, {
+    USER_DB_USERNAME: "user_service",
+    USER_DB_PASSWORD: environment.USER_DB_PASSWORD,
+    USER_DB_URL: "jdbc:postgresql://127.0.0.1:25432/users",
+  });
   service("api-gateway", 28080, {
+    USER_SERVICE_URL: "http://127.0.0.1:28081",
     TRAINING_SERVICE_URL: "http://127.0.0.1:28082",
     WEB_APP_ORIGIN: "http://localhost:24200",
   });
@@ -160,6 +183,7 @@ try {
     { NG_CLI_ANALYTICS: "false", SPORTS_GATEWAY: "http://127.0.0.1:28080" },
   );
   for (const url of [
+    "http://127.0.0.1:28081/actuator/health",
     "http://127.0.0.1:28082/actuator/health",
     "http://127.0.0.1:28080/actuator/health",
     "http://localhost:24200",

@@ -19,6 +19,38 @@ test('inicio y cierre de sesión OIDC', async ({ page }) => {
   }
 });
 
+test('ajustes de perfil persistentes y aislados entre cuentas', async ({ browser, page }) => {
+  test.setTimeout(90000);
+  await login(page, 'athlete-one');
+  await page.getByRole('link', { name: 'Ajustes de perfil' }).click();
+  await expect(page.getByLabel('Zona horaria')).toHaveValue('UTC');
+  await page.getByLabel('Zona horaria').fill('Europe/Madrid');
+  await page.getByLabel('Unidades preferidas').selectOption('IMPERIAL');
+  await page.getByLabel('Deportes').fill('Remo\nCarrera');
+  await page.getByLabel('Objetivos personales').fill('Correr 5 km');
+  await page.getByRole('button', { name: 'Guardar perfil' }).click();
+  await expect(page.getByText('Perfil guardado.')).toBeVisible();
+  await page.getByRole('link', { name: 'Volver a Inicio' }).click();
+  const loaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/users/me') && response.request().method() === 'GET',
+  );
+  await page.getByRole('link', { name: 'Ajustes de perfil' }).click();
+  expect((await loaded).status()).toBe(200);
+  await expect(page.getByLabel('Objetivos personales')).toHaveValue('Correr 5 km');
+  const other = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  try {
+    await login(other, 'athlete-two');
+    await other.getByRole('link', { name: 'Ajustes de perfil' }).click();
+    await expect(other.getByLabel('Zona horaria')).toHaveValue('UTC');
+    await expect(other.getByLabel('Unidades preferidas')).toHaveValue('METRIC');
+    await expect(other.getByLabel('Deportes')).toHaveValue('');
+    await expect(other.getByLabel('Objetivos personales')).toHaveValue('');
+  } finally {
+    await other.close();
+  }
+});
+
 test('registro persistente e historial privado', async ({ browser, page }) => {
   test.setTimeout(90000);
   await login(page, 'athlete-one');

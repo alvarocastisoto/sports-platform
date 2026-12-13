@@ -60,6 +60,9 @@ class GatewaySecurityConfiguration {
         source.registerCorsConfiguration("/api/v1/workouts/catalog/**", writeCors);
         source.registerCorsConfiguration(
                 "/api/v1/workouts/{workoutId:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}}", writeCors);
+        var profile = new CorsConfiguration(cors);
+        profile.setAllowedMethods(List.of("GET", "PUT"));
+        source.registerCorsConfiguration("/api/v1/users/me", profile);
         source.registerCorsConfiguration("/api/v1/**", cors);
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)

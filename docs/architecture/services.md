@@ -1,6 +1,6 @@
 # Bases de datos de user, integration y analytics
 
-`user-service`, `integration-service` y `analytics-service` usan PostgreSQL independiente, su propio rol de inicio de sesión y su propio changelog Liquibase. Sus changelogs están vacíos mientras no haya tablas de dominio; Liquibase mantiene su historial sin crear tablas ficticias. Hibernate usa `ddl-auto=validate`.
+`user-service`, `integration-service` y `analytics-service` usan PostgreSQL independiente, su propio rol de inicio de sesión y su propio changelog Liquibase. En `users`, Liquibase crea `user_profiles` con el sujeto OIDC como clave primaria y los campos del [perfil deportivo](contracts.md#perfil-propio-user-service). Hibernate usa `ddl-auto=validate`.
 
 ## Aprovisionamiento local
 
@@ -44,4 +44,4 @@ Configura cada servicio con la URL JDBC, el usuario y la contraseña de su propi
 | integration-service | 8083 | `INTEGRATION_DB_URL`, `INTEGRATION_DB_USERNAME`, `INTEGRATION_DB_PASSWORD` |
 | analytics-service | 8084 | `ANALYTICS_DB_URL`, `ANALYTICS_DB_USERNAME`, `ANALYTICS_DB_PASSWORD` |
 
-Por ejemplo, la URL de user es `jdbc:postgresql://localhost:5432/users`. Mantén las contraseñas en configuración local fuera de Git. Liquibase aplica el changelog propio al arrancar; las tablas de negocio se añadirán mediante cambiosets futuros de cada servicio.
+Por ejemplo, la URL de user es `jdbc:postgresql://localhost:5432/users`. Mantén las contraseñas en configuración local fuera de Git. Con las variables configuradas, ejecuta `./mvnw -pl backend/user-service spring-boot:run`. Liquibase aplica el changelog propio al arrancar. El servicio valida los JWT con el mismo `OIDC_ISSUER_URI` que el gateway.
