@@ -4,9 +4,12 @@ set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == Linux ]]
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-35;google_apis_playstore;x86_64'
 sdkmanager "emulator" "$image"
 echo no | avdmanager create avd --name sports --package "$image" --device pixel_6
+emulator -list-avds | grep -Fx sports
 emulator -accel-check
 emulator -avd sports -no-window -no-audio -no-boot-anim -no-snapshot -gpu software \
   -memory 2048 -cores 2 -partition-size 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
