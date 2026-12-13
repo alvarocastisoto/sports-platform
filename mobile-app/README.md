@@ -84,3 +84,21 @@ Remo 2x10 15 lb por mancuerna
 ```
 
 La primera cifra indica series y la segunda, repeticiones. Especifica siempre la unidad y si es carga total o por mancuerna. Si hay una línea ambigua, el formulario conserva los ejercicios manuales y muestra el número de línea para corregirlo. **Preparar vista previa** añade las series al formulario sin guardar. Revisa la fecha local, modifica las series y pulsa **Confirmar y guardar** para registrar la sesión.
+
+## Dictado local de entrenamientos
+
+En **Entrenar**, pulsa **Dictar entrenamiento**, concede permiso al micrófono y espera a «Escuchando…». Haz una pausa al terminar. Puedes dictar varias veces para añadir líneas, cancelar con el botón o Escape y corregir el texto antes de pulsar **Preparar vista previa**. Salir de la pantalla cancela la toma. **Introducir por texto** funciona también sin permiso, sin motor o sin paquete español.
+
+Por ejemplo, «Press banca, tres series de ocho con ochenta kilos. Press inclinado, diez, nueve y ocho repeticiones con mancuernas de treinta kilos» se presenta así si el motor reconoce esa frase y puntuación.
+
+```text
+Press banca 3x8 con 80 kg
+Press inclinado 10/9/8 con 30 kg por mancuerna
+```
+
+Aclara la primera carga añadiendo «total» si corresponde. Revisa las seis series y corrige cualquier dato antes de **Confirmar y guardar**. La adaptación del dictado reconoce series uniformes, listas con comas e «y», cifras, cardinales simples del uno al veinte, decenas y cien. Si el motor omite puntuación o usa otras expresiones, puede ser necesario editar la transcripción. Se conserva la [API de vista previa y correcciones](../docs/architecture/contracts.md). Solo se envía el texto al solicitar la vista previa. La app no guarda grabaciones ni utiliza proveedores de voz en la nube.
+
+- En Android 12 o superior (API 31+) el plugin de Capacitor usa el reconocedor local del sistema y solicita RECORD_AUDIO al iniciar. Se requiere un motor compatible con español de España. Si falta, comprueba los idiomas sin conexión del sistema. Android 8 a 11 mantiene el formulario por texto. Se descartó el intent genérico de voz porque la preferencia por el modo sin conexión no garantiza procesamiento local.
+- En web se necesita un contexto seguro y Web Speech con disponibilidad local de es-ES y processLocally. Si el navegador ofrece descargar el idioma, la instalación requiere otra pulsación y puede fallar. No se activa un motor remoto como alternativa. Ninguna de las dos plataformas requiere una dependencia nueva.
+
+Para validar con micrófono real, prueba primero con el permiso denegado, luego habilítalo en Ajustes. Cancela una toma con texto previo, comprueba que no se añade nada y repite el ejemplo. Verifica que salir durante la escucha apaga el micrófono. La prueba web de Playwright sustituye el motor para reproducir la frase con el backend real. El emulador de CI se ejecuta sin audio y comprueba el plugin, los estados que ofrece el dispositivo y la vía de texto. Ninguna de esas pruebas mide la precisión acústica.

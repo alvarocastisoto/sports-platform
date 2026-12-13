@@ -1,8 +1,18 @@
-import { Component, computed, inject, input, output, signal, viewChildren } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createOutline, chevronDownOutline, addOutline } from 'ionicons/icons';
 import { IonContent, IonIcon } from '@ionic/angular';
+import { Dictation } from './dictation';
 import { ExercisePicker } from './exercise-picker';
 import {
   DraftCorrection,
@@ -28,7 +38,7 @@ function localTime(now = new Date()) {
 
 @Component({
   selector: 'app-workout-form',
-  imports: [FormsModule, IonIcon, ExercisePicker],
+  imports: [FormsModule, IonIcon, ExercisePicker, Dictation],
   styleUrl: './training.scss',
   templateUrl: './training.html',
 })
@@ -55,17 +65,25 @@ export class WorkoutForm {
   protected exercises = [newExercise()];
   protected date = localTime();
   protected readonly saving = signal(false);
+  protected readonly textLimit = 20000;
   protected text = '';
   protected readonly parsing = signal(false);
   private readonly pickers = viewChildren(ExercisePicker);
-  protected readonly busy = computed(
+  private readonly dictation = viewChild(Dictation);
+  protected readonly busy = computed(() => this.formBusy() || !!this.dictation()?.active());
+  protected readonly formBusy = computed(
     () => this.saving() || this.parsing() || this.pickers().some((picker) => picker.adding()),
   );
   protected readonly issues = signal<Preview['issues']>([]);
   protected readonly reviewing = signal(false);
 
+  protected appendDictation(transcript: string) {
+    this.text = this.text.trim() ? this.text.trimEnd() + '\n' + transcript : transcript;
+    this.issues.set([]);
+  }
+
   protected async preview() {
-    if (this.busy() || !this.text.trim()) return;
+    if (this.busy() || !this.text.trim() || this.text.length > this.textLimit) return;
     this.parsing.set(true);
     this.issues.set([]);
     try {

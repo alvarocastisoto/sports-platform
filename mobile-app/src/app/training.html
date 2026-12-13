@@ -6,7 +6,11 @@
   }
   <div class="split">
     <aside class="stack">
-      <details class="panel">
+      <app-dictation
+        [disabled]="formBusy()"
+        (transcript)="entry.open = true; appendDictation($event)"
+      />
+      <details #entry class="panel">
         <summary>
           <ion-icon [icon]="edit" aria-hidden="true" />Introducir por texto<ion-icon
             [icon]="down"
@@ -23,12 +27,20 @@
             [(ngModel)]="text"
             (ngModelChange)="issues.set([])"
             rows="3"
-            maxlength="20000"
+            [maxLength]="textLimit"
             [disabled]="busy()"
             placeholder="Press banca 10/8/6 con 80 kg total RPE 8"
           ></textarea>
         </label>
-        <button type="button" class="quiet" (click)="preview()" [disabled]="!text.trim() || busy()">
+        @if (text.length > textLimit) {
+          <p role="alert">El texto supera los 20 000 caracteres. Acórtalo antes de continuar.</p>
+        }
+        <button
+          type="button"
+          class="quiet"
+          (click)="preview()"
+          [disabled]="!text.trim() || text.length > textLimit || busy()"
+        >
           {{ parsing() ? 'Interpretando…' : 'Preparar vista previa' }}
         </button>
         @if (issues().length) {
