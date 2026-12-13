@@ -64,6 +64,11 @@ class GatewayRoutesTest {
             assertEquals(200, profile.statusCode());
             assertEquals("user GET /api/v1/users/me bearer=true", profile.body());
 
+            var updated = send(client, authenticatedRequest("/api/v1/users/me")
+                    .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString("{}")));
+            assertEquals(200, updated.statusCode());
+            assertEquals("user PUT /api/v1/users/me bearer=true", updated.body());
+
             var history = send(client, authenticatedRequest("/api/v1/workouts?limit=20").GET());
             assertEquals(200, history.statusCode());
             assertEquals("training GET /api/v1/workouts?limit=20 bearer=true", history.body());
@@ -84,6 +89,11 @@ class GatewayRoutesTest {
             assertEquals(200, allowed.statusCode());
             assertEquals(WEB_ORIGIN, allowed.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
 
+            var profile = send(client, preflight(WEB_ORIGIN, "/api/v1/users/me", "PUT"));
+            assertEquals(200, profile.statusCode());
+            assertEquals(WEB_ORIGIN, profile.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+            assertEquals(403, send(client, preflight(WEB_ORIGIN, "/api/v1/workouts", "PUT")).statusCode());
+            assertEquals(403, send(client, preflight("https://another.example", "/api/v1/users/me", "PUT")).statusCode());
             var rejected = send(client, preflight("https://another.example"));
             assertEquals(403, rejected.statusCode());
             assertEquals(0, rejected.headers().allValues("Access-Control-Allow-Origin").size());

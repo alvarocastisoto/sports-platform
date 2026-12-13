@@ -17,6 +17,8 @@ El build genera `dist/mobile-app/browser`, el directorio web indicado en la conf
 
 Abre `http://localhost:4200` con Keycloak en el puerto 8180 y el gateway en 8080. Usa **Iniciar sesión** y una cuenta del realm local. En **Entrenar** indica la hora local y la carga total o por mancuerna de cada serie. Tras guardar verás el detalle. **Historial** pagina las sesiones propias desde la más reciente. Los tokens solo viven en memoria. Tras recargar, vuelve a pulsar **Iniciar sesión** para recuperar la ruta. El proveedor puede reutilizar la sesión hasta que pulses **Cerrar sesión**.
 
+En **Inicio → Ajustes de perfil** (`/ajustes`) puedes guardar tu zona horaria, unidades, deportes y objetivos. Escribe un deporte u objetivo por línea. La primera consulta muestra UTC, unidades métricas y listas vacías. Para el arranque manual, inicia también [user-service](../docs/architecture/services.md) en el puerto 8081.
+
 El cliente web usa el callback de localhost. Las compilaciones nativas requieren registrar enlaces de retorno específicos de cada plataforma y configurar sus direcciones de red antes de usar OIDC en un dispositivo.
 
 ## Contenedores nativos
