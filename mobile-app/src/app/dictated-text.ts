@@ -53,7 +53,12 @@ function exercise(sentence: string): string | undefined {
     /^(.+?), (.+)$/.exec(sentence) ?? /^([^,]+?) (\S+ series de .+)$/i.exec(sentence);
   if (!boundary) return undefined;
   const [, name, body] = boundary;
-  if (/ (?:o|y|a|entre|unas?|aproximadamente)$/i.test(name)) return undefined;
+  // Sin coma, un cuantificador podría acabar formando parte del nombre.
+  if (
+    / (?:o|y|a|entre|unas?|aproximadamente|de|al menos|como mucho|hasta|casi|quizás?)$/i.test(name)
+  ) {
+    return undefined;
+  }
   const match =
     /^(.+) con (mancuernas de )?(\S+?) *(?:kilos?|kg)(?: (total|en total|totales|por mancuerna))?\.?$/i.exec(
       body,

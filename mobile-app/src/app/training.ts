@@ -65,6 +65,7 @@ export class WorkoutForm {
   protected exercises = [newExercise()];
   protected date = localTime();
   protected readonly saving = signal(false);
+  protected readonly textLimit = 20000;
   protected text = '';
   protected readonly parsing = signal(false);
   private readonly pickers = viewChildren(ExercisePicker);
@@ -82,7 +83,7 @@ export class WorkoutForm {
   }
 
   protected async preview() {
-    if (this.busy() || !this.text.trim()) return;
+    if (this.busy() || !this.text.trim() || this.text.length > this.textLimit) return;
     this.parsing.set(true);
     this.issues.set([]);
     try {

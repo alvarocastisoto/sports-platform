@@ -72,6 +72,18 @@ describe('Workout dictation', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('keeps overlong dictation editable without sending or truncating it', async () => {
+    const { fixture, host, text, engine } = await render();
+    const speech = 'a'.repeat(20000);
+    engine.finish(speech);
+    await vi.waitFor(() => expect(text.disabled).toBe(false));
+    await fixture.whenStable();
+    expect(text.value).toBe('Remo 1x8 con 10 kg total\n' + speech);
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('20 000');
+    expect(host.querySelector<HTMLButtonElement>('details button')!.disabled).toBe(true);
+    expect(preview).not.toHaveBeenCalled();
+  });
+
   it.each(['cancel', 'navigate', 'destroy'])('discards late results on %s', async (action) => {
     const { fixture, text, mic, engine } = await render();
     if (action === 'cancel') mic.click();

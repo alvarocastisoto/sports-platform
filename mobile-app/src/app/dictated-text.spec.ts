@@ -35,6 +35,8 @@ describe('dictatedText', () => {
   });
 
   it.each([
+    'Remo más de tres series de ocho con 35 kilos total',
+    'Remo al menos tres series de ocho con 35 kilos total',
     'Remo dos o tres series de ocho con treinta kilos.',
     'Remo, 10,5 repeticiones con 30 kilos.',
     'Remo, dos o tres series de ocho con treinta kilos.',
