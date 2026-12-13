@@ -32,11 +32,24 @@ class WorkoutService {
 
     @Transactional(readOnly = true)
     WorkoutPreview resolvePreview(String owner, WorkoutPreview preview) {
-        List<ExerciseInput> resolved = preview.exercises().stream()
-                .map(exercise -> new ExerciseInput(catalog.resolve(owner, exercise),
-                        exercise.exerciseName(), exercise.sets()))
-                .toList();
-        return new WorkoutPreview(resolved, preview.issues());
+        List<Integer> ambiguous = new ArrayList<>();
+        List<ExerciseInput> resolved = new ArrayList<>();
+        for (ExerciseInput exercise : preview.exercises()) {
+            UUID id = previewId(owner, exercise.exerciseName(), resolved.size() + 1, ambiguous);
+            resolved.add(new ExerciseInput(id, exercise.exerciseName(), exercise.sets()));
+        }
+        DraftCorrection correction = preview.correction();
+        if (correction != null && correction.exerciseName() != null) {
+            correction = correction.withId(previewId(owner, correction.exerciseName(),
+                    correction.exerciseNumber(), ambiguous));
+        }
+        return new WorkoutPreview(resolved, preview.issues(), correction, ambiguous);
+    }
+
+    private UUID previewId(String owner, String name, int number, List<Integer> ambiguous) {
+        List<UUID> matches = catalog.exactMatches(owner, name);
+        if (matches.size() > 1) ambiguous.add(number);
+        return matches.size() == 1 ? matches.getFirst() : null;
     }
 
     @Transactional

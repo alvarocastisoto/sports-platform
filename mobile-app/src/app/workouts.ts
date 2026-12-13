@@ -27,7 +27,19 @@ export interface Exercise {
   sets: ExerciseSet[];
 }
 
+export interface DraftCorrection {
+  exerciseNumber: number;
+  setNumber: number | null;
+  exerciseName: string | null;
+  exerciseId: string | null;
+  repetitions: number | null;
+  weight: number | null;
+  weightUnit: ExerciseSet['weightUnit'] | null;
+}
+
 export interface Preview {
+  correction?: DraftCorrection | null;
+  ambiguousExercises?: number[];
   exercises: Exercise[];
   issues: { line: number; message: string }[];
 }

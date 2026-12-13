@@ -34,7 +34,12 @@ record WorkoutDetail(UUID workoutId, @Positive long revision, OffsetDateTime per
 record ExerciseDetail(UUID exerciseId, String exerciseName, List<SetDetail> sets) { }
 record SetDetail(int repetitions, BigDecimal weight, WeightUnit weightUnit, WeightMode weightMode, BigDecimal rpe) { }
 record PreviewTextRequest(@NotNull @Size(max = 20000) String text) { }
-record WorkoutPreview(List<ExerciseInput> exercises, List<PreviewIssue> issues) { }
+record WorkoutPreview(List<ExerciseInput> exercises, List<PreviewIssue> issues,
+                      DraftCorrection correction, List<Integer> ambiguousExercises) {
+    WorkoutPreview(List<ExerciseInput> exercises, List<PreviewIssue> issues) {
+        this(exercises, issues, null, List.of());
+    }
+}
 record PreviewIssue(int line, String message) { }
 
 
