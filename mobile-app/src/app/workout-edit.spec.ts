@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
 import { Detail } from './history';
+import { Session } from './session';
 import { Workout, WorkoutError, Workouts } from './workouts';
 
 describe('Workout changes', () => {
@@ -86,5 +87,47 @@ describe('Workout changes', () => {
     await click('Recargar sesión');
     expect(host.textContent).not.toContain('Confirmar eliminación');
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Diary reads during navigation', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['PUT', 'DELETE'])('waits for the pending %s before reloading', async (method) => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: Session, useValue: { accessToken: async () => 'test' } }],
+    });
+    const workouts = TestBed.inject(Workouts);
+    const workout = {
+      workoutId: 'session',
+      revision: 3,
+      performedAt: '2026-03-05T10:00:00Z',
+      exercises: [],
+    };
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => (finish = resolve));
+    const request = vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(Response.json({ items: [], nextCursor: null }));
+    vi.stubGlobal('fetch', request);
+    const write =
+      method === 'PUT'
+        ? workouts.update(workout, workout.performedAt, workout.exercises)
+        : workouts.remove(workout);
+    const history = workouts.list();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/workouts/session?revision=3',
+      expect.objectContaining({ method }),
+    );
+    finish(
+      method === 'PUT'
+        ? Response.json({ ...workout, revision: 4 })
+        : new Response(null, { status: 204 }),
+    );
+    await write;
+    expect(await history).toEqual({ items: [], nextCursor: null });
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });

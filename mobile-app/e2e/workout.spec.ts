@@ -178,10 +178,11 @@ test('editar desde el historial, revisar el resumen y confirmar el borrado', asy
   await editor.getByLabel('Fecha y hora local').fill('2026-03-05T13:15');
   await editor.getByLabel('Nombre del ejercicio').fill('Remo corregido');
   await editor.getByRole('button', { name: 'Añadir serie' }).click();
-  await editor.getByLabel('Repeticiones').last().fill('6');
-  await editor.getByLabel('Peso').last().fill('12');
+  await editor.getByLabel('Repeticiones').nth(1).fill('6');
+  await editor.getByLabel('Peso').nth(1).fill('12');
   await editor.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(page.getByRole('heading', { name: 'Remo corregido' })).toBeVisible();
+  await expect(page.getByText(/Serie 1 · 8 × 10 kg en total/)).toBeVisible();
   await expect(page.getByText(/Serie 2 · 6 × 12 kg en total/)).toBeVisible();
   await nav.getByRole('link', { name: 'Inicio' }).click();
   await expect(page.locator('.metrics strong')).toHaveText(['1', '2']);

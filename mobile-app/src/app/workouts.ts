@@ -60,20 +60,33 @@ export class Workouts {
   private readonly session = inject(Session);
   private readonly url = '/api/v1/workouts';
 
+  private readonly pendingWrites = new Set<Promise<unknown>>();
+
+  private async trackWrite<T>(write: Promise<T>) {
+    this.pendingWrites.add(write);
+    try {
+      return await write;
+    } finally {
+      this.pendingWrites.delete(write);
+    }
+  }
+
   create(performedAt: string, exercises: Exercise[]) {
-    return this.request<Workout>('', JSON.stringify({ performedAt, exercises }));
+    return this.trackWrite(this.request<Workout>('', JSON.stringify({ performedAt, exercises })));
   }
 
   update(workout: Workout, performedAt: string, exercises: Exercise[]) {
-    return this.request<Workout>(
-      this.versionedPath(workout),
-      JSON.stringify({ performedAt, exercises }),
-      'PUT',
+    return this.trackWrite(
+      this.request<Workout>(
+        this.versionedPath(workout),
+        JSON.stringify({ performedAt, exercises }),
+        'PUT',
+      ),
     );
   }
 
   async remove(workout: Workout) {
-    await this.send(this.versionedPath(workout), undefined, 'DELETE');
+    await this.trackWrite(this.send(this.versionedPath(workout), undefined, 'DELETE'));
   }
 
   private versionedPath(workout: Workout) {
@@ -92,11 +105,13 @@ export class Workouts {
     return this.request<Preview>('/preview', JSON.stringify({ text }));
   }
 
-  list(cursor?: string) {
+  async list(cursor?: string) {
+    await Promise.allSettled(this.pendingWrites);
     return this.request<HistoryPage>(cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
   }
 
-  detail(id: string) {
+  async detail(id: string) {
+    await Promise.allSettled(this.pendingWrites);
     return this.request<Workout>('/' + encodeURIComponent(id));
   }
 
