@@ -1,5 +1,7 @@
+import { Browser } from '@capacitor/browser';
+import type Keycloak from 'keycloak-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { consumeCallback, rememberLogin } from './android-oidc';
+import { AndroidOidc, consumeCallback, rememberLogin } from './android-oidc';
 
 const callback = 'com.sportsplatform.mobile://auth/callback';
 const issuer = 'http://localhost:8180/realms/sports-platform';
@@ -36,4 +38,27 @@ describe('Android OIDC callback', () => {
     vi.advanceTimersByTime(600001);
     expect(consumeCallback(response)).toBeUndefined();
   });
+});
+
+vi.mock('@capacitor/app', () => ({
+  App: { addListener: vi.fn(), getLaunchUrl: vi.fn() },
+}));
+vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn() } }));
+
+it('uses the registered logout URI even when Capacitor exposes Cordova', async () => {
+  vi.stubGlobal('cordova', {});
+  try {
+    const oidc = new AndroidOidc();
+    const initialized = vi.fn<(client: Keycloak) => void>();
+    await oidc.initialize(initialized, vi.fn());
+    const client = initialized.mock.calls[0][0];
+    await oidc.logout(client);
+    const url = new URL(vi.mocked(Browser.open).mock.calls[0][0].url);
+    expect(url.searchParams.get('post_logout_redirect_uri')).toBe(
+      'com.sportsplatform.mobile://auth/logout',
+    );
+    expect(url.searchParams.has('id_token_hint')).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

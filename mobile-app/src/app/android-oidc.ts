@@ -39,6 +39,8 @@ export class AndroidOidc {
   }
 
   private readonly options = {
+    // Capacitor expone window.cordova y el adaptador Cordova ignora el retorno de logout.
+    adapter: 'default',
     flow: 'standard',
     pkceMethod: 'S256',
     responseMode: 'query',
