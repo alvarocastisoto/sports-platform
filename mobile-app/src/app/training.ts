@@ -1,4 +1,3 @@
-import { SportSwitch } from './sport-switch';
 import { Component, computed, inject, input, output, signal, viewChildren } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,6 +13,7 @@ import {
   WorkoutError,
   Workouts,
 } from './workouts';
+import { SportSwitch } from './sport-switch';
 
 function newSet(): ExerciseSet {
   return { repetitions: null, weight: null, weightUnit: 'kg', weightMode: 'TOTAL', rpe: null };
@@ -29,7 +29,7 @@ function localTime(now = new Date()) {
 
 @Component({
   selector: 'app-workout-form',
-  imports: [SportSwitch, FormsModule, IonIcon, ExercisePicker],
+  imports: [FormsModule, IonIcon, ExercisePicker],
   styleUrl: './training.scss',
   templateUrl: './training.html',
 })
@@ -213,8 +213,14 @@ export class WorkoutForm {
 }
 
 @Component({
-  imports: [IonContent, WorkoutForm],
-  template: `<ion-content><app-workout-form (saved)="show($event)" /></ion-content>`,
+  imports: [IonContent, WorkoutForm, SportSwitch],
+  template: `
+    <ion-content>
+      <app-workout-form (saved)="show($event)">
+        <app-sport-switch base="/entrenar" />
+      </app-workout-form>
+    </ion-content>
+  `,
 })
 export class Training {
   private readonly router = inject(Router);

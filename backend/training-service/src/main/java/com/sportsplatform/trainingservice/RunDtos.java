@@ -9,8 +9,9 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
+import java.time.DateTimeException;
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,8 +43,12 @@ record CreateRun(
                 return context.reportInputMismatch(OffsetDateTime.class, "Expected ISO timestamp with offset");
             }
             try {
-                return OffsetDateTime.parse(parser.getString());
-            } catch (DateTimeParseException invalid) {
+                var instant = OffsetDateTime.parse(parser.getString()).withOffsetSameInstant(ZoneOffset.UTC);
+                if (instant.getYear() < 1 || instant.getYear() > 9999) {
+                    return context.reportInputMismatch(OffsetDateTime.class, "Expected four-digit UTC year");
+                }
+                return instant;
+            } catch (DateTimeException invalid) {
                 return context.reportInputMismatch(OffsetDateTime.class, "Invalid ISO timestamp with offset");
             }
         }

@@ -181,7 +181,7 @@ Ejemplo sintético para alta o edición
 {"performedAt":"2026-03-05T07:29:23+01:00","distanceMeters":5250,"elapsedSeconds":1575,"movingSeconds":1470}
 ```
 
-El inicio requiere fecha, hora y desplazamiento ISO y se devuelve en UTC. Ionic usa la hora local del dispositivo. La distancia y la duración total con pausas son enteros positivos de 32 bits. El tiempo en movimiento se admite ausente o nulo y, si se proporciona, debe ser positivo y como máximo igual a la duración total. Ionic acepta km con coma o punto y hasta tres decimales y tiempos en mm:ss o h:mm:ss.
+El inicio requiere fecha, hora y desplazamiento ISO y se devuelve en UTC (años 0001 a 9999). Ionic usa la hora local del dispositivo. La distancia y la duración total con pausas son enteros positivos de 32 bits. El tiempo en movimiento se admite ausente o nulo y, si se proporciona, debe ser positivo y como máximo igual a la duración total. Ionic acepta km con coma o punto y hasta tres decimales y tiempos en mm:ss o h:mm:ss.
 
 El detalle añade `runId`, `revision` desde 1, `elapsedPaceSecondsPerKm` y `movingPaceSecondsPerKm`. El servidor calcula cada ritmo como 1000 × segundos del tipo correspondiente / metros. El ejemplo devuelve 300 y 280 s/km. Sin tiempo en movimiento, ese tiempo y su ritmo son nulos. Solo la presentación redondea al segundo.
 

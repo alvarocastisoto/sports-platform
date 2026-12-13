@@ -119,6 +119,7 @@ class RunApiIntegrationTest {
         for (String invalid : List.of("{}", BODY.replace("3000", "0"), BODY.replace("3000", "null"),
                 BODY.replace("3000", "1.5"), BODY.replace("1080", "-1"), BODY.replace("1080", "null"),
                 BODY.replace("1080", "3.1"), BODY.replace("1080", "\"123\""),
+                BODY.replace("2026", "+300000"), BODY.replace("2026", "0000"),
                 BODY.replace("+02:00", ""), BODY.replace("\"2026-12-01T01:15:00+02:00\"", "123"),
                 EDIT.replace("660", "722"), EDIT.replace("660", "0"), EDIT.replace("660", "1.1"),
                 BODY.replace("}", ",\"owner\":\"other\"}"))) {

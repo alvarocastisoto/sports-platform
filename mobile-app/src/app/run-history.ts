@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { SportSwitch } from './sport-switch';
-import { Run, Workouts } from './workouts';
+import { Run, WorkoutError, Workouts } from './workouts';
 import { pace } from './run-units';
 
 @Component({
@@ -84,8 +84,14 @@ export class RunHistory {
       if (request !== this.request) return;
       this.items.update((items) => [...items, ...page.items]);
       this.cursor = page.nextCursor;
-    } catch {
-      if (request === this.request) this.failed.set(true);
+    } catch (error) {
+      if (request !== this.request) return;
+      // Another device may have deleted the run anchoring this page.
+      if (this.cursor && error instanceof WorkoutError && error.status === 400) {
+        this.items.set([]);
+        this.cursor = null;
+      }
+      this.failed.set(true);
     } finally {
       if (request === this.request) this.busy.set(false);
     }
