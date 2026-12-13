@@ -39,4 +39,17 @@ WHERE published_at IS NOT NULL AND (
 );
 ```
 
-3. Comprobar que se vacía la cola, resolver cuarentenas y verificar el avance de offsets antes de cambiar de proyección. KAN-33 implementará el consumidor en su propia base. Debe deduplicar y guardar la revisión máxima junto con la modificación de la proyección en una transacción local antes de confirmar offsets. Conservar la marca terminal aunque el borrado llegue primero.
+3. Comprobar que se vacía la cola, resolver cuarentenas y verificar el avance de offsets antes de cambiar de proyección. El consumidor de KAN-33 usa su propia base para deduplicar y guardar la revisión máxima junto con la modificación de la proyección en una transacción local antes de confirmar offsets. Conservar la marca terminal aunque el borrado llegue primero.
+
+## Consumo y operación de Analytics
+
+Analytics lee desde el inicio disponible para grupos sin offsets. Configurar `SPRING_KAFKA_BOOTSTRAP_SERVERS` y `ANALYTICS_KAFKA_GROUP_ID` (por defecto `analytics-workouts-v1`). Las réplicas de una misma proyección comparten grupo y base. El consumidor procesa un registro por transacción y confirma el offset después del commit. La clave primaria de `analytics_inbox` protege frente a entregas repetidas. El UPSERT de `analytics_workouts` serializa revisiones concurrentes, conserva la mayor admitida y reemplaza la instantánea completa. Un borrado elimina sujeto, fecha y ejercicios. Las marcas terminales y los identificadores procesados se conservan durante la vida de la proyección.
+
+Tras dos reintentos separados por 500 ms se detiene el consumidor que no pueda persistir. Alertar por contenedor detenido y retraso del grupo, incluso si HTTP responde. Corregir la causa y reiniciar el servicio con el mismo grupo. La consulta siguiente permite controlar los rechazos en la base de Analytics sin guardar el cuerpo del evento.
+
+```sql
+SELECT topic, partition_id, record_offset, code FROM analytics_quarantine
+ORDER BY topic, partition_id, record_offset;
+```
+
+Investigar `INVALID_EVENT` (clave, formato, versión o contenido) y `OWNER_MISMATCH` (cambio de sujeto) con el productor. El consumidor avanza solo tras guardar el rechazo. Tras corregir el lector, detener todas las réplicas antes de reposicionar el grupo en el offset afectado. Un cambio de sujeto rechazado queda deduplicado y requiere un hecho corregido con identificador nuevo. Si ya no existe el registro, aplicar la reconstrucción anterior. Para reconstruir sin interrumpir lecturas, arrancar otra instancia con base vacía, grupo nuevo y URL independiente. Comprobar la cola de training, la cuarentena y el retraso del grupo antes de cambiar `ANALYTICS_SERVICE_URL` en el gateway. No reutilizar offsets avanzados con una base vacía.
