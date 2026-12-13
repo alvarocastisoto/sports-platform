@@ -6,7 +6,7 @@
         >Ajustes de perfil <ion-icon [icon]="arrow" aria-hidden="true"
       /></a>
     </div>
-    <h1>Diario de fuerza</h1>
+    <h1>Diario deportivo</h1>
     <div class="split">
       <div class="stack">
         <div class="panel cover">
@@ -15,8 +15,13 @@
             ><ion-icon [icon]="add" aria-hidden="true" />Nuevo entrenamiento</a
           >
         </div>
+        <div class="panel row">
+          <h2>Carrera</h2>
+          <a class="link" routerLink="/entrenar/carrera">Registrar carrera</a>
+          <a class="link" routerLink="/historial/carrera">Ver carreras</a>
+        </div>
         <div class="panel">
-          <h2>Última sesión</h2>
+          <h2>Última sesión de fuerza</h2>
           @if (recent()[0]; as last) {
             <p>{{ last.performedAt | date: 'dd/MM/yyyy · HH:mm' }}</p>
           }
@@ -52,7 +57,7 @@
       </div>
       @if (recent().length) {
         <aside class="panel">
-          <h2>Sesiones recientes</h2>
+          <h2>Fuerza reciente</h2>
           <app-session-list [items]="recent()" />
           <a class="link" routerLink="/historial"
             >Todo el historial <ion-icon [icon]="arrow" aria-hidden="true"

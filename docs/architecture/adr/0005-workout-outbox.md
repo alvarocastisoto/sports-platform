@@ -40,3 +40,7 @@ WHERE published_at IS NOT NULL AND (
 ```
 
 3. Comprobar que se vacía la cola, resolver cuarentenas y verificar el avance de offsets antes de cambiar de proyección. KAN-33 implementará el consumidor en su propia base. Debe deduplicar y guardar la revisión máxima junto con la modificación de la proyección en una transacción local antes de confirmar offsets. Conservar la marca terminal aunque el borrado llegue primero.
+
+## Extensión a carreras en KAN-36
+
+La migración 0006 añade una cola independiente para [carreras v1](../contracts.md#eventos-de-carrera-v1). Así un publicador anterior de fuerza nunca lee datos de carrera. Las dos colas reutilizan el algoritmo de entrega, caducidad y recuperación. Los indicadores de carrera son `runPublicationJob`, `training.run.outbox.acks` y `training.run.outbox.failures`. Para consultar, reactivar o reconstruir carreras con las sentencias anteriores, sustituir `workout_outbox`, `workouts`, `workout_deletions` y `workout_id` por `run_outbox`, `runs`, `run_deletions` y `run_id` respectivamente. Ambos trabajos comparten los indicadores de configuración de publicación y carga histórica.

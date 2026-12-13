@@ -20,12 +20,16 @@ class WorkoutProblemHandler {
         ProblemDetail problem = ProblemDetail.forStatus(status);
         problem.setType(URI.create("about:blank"));
         problem.setTitle(status.getReasonPhrase());
+        String reason = exception instanceof ResponseStatusException response ? response.getReason() : null;
         String code = switch (status) {
-            case NOT_FOUND -> exception instanceof ResponseStatusException response
-                    && "EXERCISE_NOT_FOUND".equals(response.getReason()) ? "EXERCISE_NOT_FOUND" : "WORKOUT_NOT_FOUND";
-            case CONFLICT -> exception instanceof ResponseStatusException response
-                    && "WORKOUT_REVISION_CONFLICT".equals(response.getReason())
-                    ? "WORKOUT_REVISION_CONFLICT" : "DUPLICATE_EXERCISE";
+            case NOT_FOUND -> switch (reason) {
+                case "EXERCISE_NOT_FOUND", "RUN_NOT_FOUND" -> reason;
+                case null, default -> "WORKOUT_NOT_FOUND";
+            };
+            case CONFLICT -> switch (reason) {
+                case "WORKOUT_REVISION_CONFLICT", "RUN_REVISION_CONFLICT" -> reason;
+                case null, default -> "DUPLICATE_EXERCISE";
+            };
             default -> "INVALID_REQUEST";
         };
         problem.setProperty("code", code);

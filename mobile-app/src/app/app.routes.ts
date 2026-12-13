@@ -22,6 +22,21 @@ export const routes: Routes = [
     loadComponent: () => import('./history').then((m) => m.History),
   },
   {
+    path: 'entrenar/carrera',
+    title: 'Registrar carrera',
+    loadComponent: () => import('./run-page').then((m) => m.RunPage),
+  },
+  {
+    path: 'historial/carrera',
+    title: 'Historial de carreras',
+    loadComponent: () => import('./run-history').then((m) => m.RunHistory),
+  },
+  {
+    path: 'historial/carrera/:id',
+    title: 'Carrera',
+    loadComponent: () => import('./run-page').then((m) => m.RunPage),
+  },
+  {
     path: 'historial/:id',
     title: 'Entrenamiento',
     loadComponent: () => import('./history').then((m) => m.Detail),

@@ -74,7 +74,7 @@ class TrainingPersistenceIntegrationTest {
 
         startApplicationAndApplyMigration(false);
         int appliedChangesets = countChangesets(trainingDataSource);
-        assertEquals(5, appliedChangesets);
+        assertEquals(6, appliedChangesets);
         runLiquibase(trainingDataSource);
 
         var catalog = new ExerciseCatalog(jdbc);
@@ -207,7 +207,7 @@ class TrainingPersistenceIntegrationTest {
                 String query = "SELECT event_id FROM workout_outbox ORDER BY event_id";
                 var eventIds = jdbc.sql(query).query(UUID.class).list();
                 assertEquals(102, eventIds.size());
-                context.getBean(WorkoutOutboxBackfill.class).run(new DefaultApplicationArguments());
+                context.getBean(OutboxBackfill.class).run(new DefaultApplicationArguments());
                 assertEquals(eventIds, jdbc.sql(query).query(UUID.class).list());
             }
         }

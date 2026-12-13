@@ -62,8 +62,9 @@ class GatewaySecurityConfiguration {
         var writeCors = new CorsConfiguration(cors);
         writeCors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
         source.registerCorsConfiguration("/api/v1/workouts/catalog/**", writeCors);
-        source.registerCorsConfiguration(
-                "/api/v1/workouts/{workoutId:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}}", writeCors);
+        String uuid = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
+        source.registerCorsConfiguration("/api/v1/workouts/{workoutId:" + uuid + "}", writeCors);
+        source.registerCorsConfiguration("/api/v1/workouts/runs/{runId:" + uuid + "}", writeCors);
         var profile = new CorsConfiguration(cors);
         profile.setAllowedMethods(List.of("GET", "PUT"));
         source.registerCorsConfiguration("/api/v1/users/me", profile);

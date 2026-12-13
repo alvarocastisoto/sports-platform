@@ -3,6 +3,8 @@
   <h1>{{ original() ? 'Editar entrenamiento' : 'Nuevo entrenamiento' }}</h1>
   @if (original()) {
     <button class="link" [disabled]="busy()" (click)="cancel.emit()">Cancelar edición</button>
+  } @else {
+    <app-sport-switch base="/entrenar" />
   }
   <div class="split">
     <aside class="stack">

@@ -1,3 +1,4 @@
+import { SportSwitch } from './sport-switch';
 import { Component, computed, inject, input, output, signal, viewChildren } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -28,7 +29,7 @@ function localTime(now = new Date()) {
 
 @Component({
   selector: 'app-workout-form',
-  imports: [FormsModule, IonIcon, ExercisePicker],
+  imports: [SportSwitch, FormsModule, IonIcon, ExercisePicker],
   styleUrl: './training.scss',
   templateUrl: './training.html',
 })

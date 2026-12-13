@@ -117,7 +117,11 @@ class GatewayRoutesTest {
                 String detail = "/api/v1/workouts/" + java.util.UUID.randomUUID() + "?revision=1";
                 assertEquals(200, send(client, preflight(WEB_ORIGIN, detail, method)).statusCode());
                 assertEquals(403, send(client, preflight("https://another.example", detail, method)).statusCode());
-                for (String path : List.of("/api/v1/workouts/existing-id", "/api/v1/workouts/preview",
+                String run = "/api/v1/workouts/runs/" + java.util.UUID.randomUUID() + "?revision=1";
+                assertEquals(200, send(client, preflight(WEB_ORIGIN, run, method)).statusCode());
+                assertEquals(403, send(client, preflight("https://another.example", run, method)).statusCode());
+                for (String path : List.of("/api/v1/workouts/runs", "/api/v1/workouts/runs/bad-id",
+                        "/api/v1/workouts/existing-id", "/api/v1/workouts/preview",
                         "/api/v1/workouts", "/api/v1/users/" + java.util.UUID.randomUUID())) {
                     assertEquals(403, send(client, preflight(WEB_ORIGIN, path, method)).statusCode());
                 }

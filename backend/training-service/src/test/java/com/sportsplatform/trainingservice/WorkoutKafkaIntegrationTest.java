@@ -1,7 +1,5 @@
 package com.sportsplatform.trainingservice;
 
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,12 +10,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties = "training.outbox.scheduling-enabled=false")
 class WorkoutKafkaIntegrationTest extends WorkoutBrokerTestSupport {
     @Autowired WorkoutService workouts;
-    @Autowired WorkoutRelay relay;
+    @Autowired OutboxRelay relay;
     @Autowired JdbcClient jdbc;
     @Autowired TransactionTemplate transactions;
     @Autowired ObjectMapper mapper;
@@ -51,13 +46,13 @@ class WorkoutKafkaIntegrationTest extends WorkoutBrokerTestSupport {
 
     @Test
     void recoversFromBrokerOutageAndLostAckWithStableIdentity() {
-        var job = new WorkoutPublication.PublicationJob(relay, jdbc);
+        var job = new OutboxPublication.PublicationJob(relay, jdbc, OutboxStream.WORKOUT);
         UUID id;
         producers.setBootstrapServersSupplier(() -> "127.0.0.1:1");
         producers.reset();
         try {
             id = workouts.create("subject", session(8)).workoutId();
-            assertFalse(relay.publishNext());
+            assertFalse(relay.publishNext(OutboxStream.WORKOUT));
             assertEquals(1, jdbc.sql("""
                     SELECT attempts FROM workout_outbox WHERE workout_id = ? AND published_at IS NULL
                     AND next_attempt_at > now()
@@ -65,7 +60,7 @@ class WorkoutKafkaIntegrationTest extends WorkoutBrokerTestSupport {
             assertEquals("DEGRADED", job.health().getStatus().getCode());
             jdbc.sql("UPDATE workout_outbox SET attempts = 11, next_attempt_at = now() WHERE workout_id = ?")
                     .param(id).update();
-            assertFalse(relay.publishNext());
+            assertFalse(relay.publishNext(OutboxStream.WORKOUT));
             assertTrue(jdbc.sql("SELECT quarantined FROM workout_outbox WHERE workout_id = ?")
                     .param(id).query(Boolean.class).single());
         } finally {
@@ -76,18 +71,18 @@ class WorkoutKafkaIntegrationTest extends WorkoutBrokerTestSupport {
         jdbc.sql("UPDATE workout_outbox SET attempts = 0, quarantined = false, next_attempt_at = now() WHERE workout_id = ?")
                 .param(id).update();
         transactions.executeWithoutResult(status -> {
-            assertTrue(relay.publishNext());
+            assertTrue(relay.publishNext(OutboxStream.WORKOUT));
             status.setRollbackOnly(); // Broker acknowledged, process lost the database commit.
         });
-        assertTrue(relay.publishNext());
+        assertTrue(relay.publishNext(OutboxStream.WORKOUT));
         workouts.update("subject", id, 1, session(6));
         workouts.delete("subject", id, 2);
-        assertTrue(relay.publishNext());
-        assertTrue(relay.publishNext());
-        assertFalse(relay.publishNext());
+        assertTrue(relay.publishNext(OutboxStream.WORKOUT));
+        assertTrue(relay.publishNext(OutboxStream.WORKOUT));
+        assertFalse(relay.publishNext(OutboxStream.WORKOUT));
         assertEquals("UP", job.health().getStatus().getCode());
 
-        List<String> values = consume(id);
+        List<String> values = consume("training.workouts.v1", id, 4);
         assertEquals(4, values.size());
         assertEquals(values.getFirst(), values.get(1));
         var types = List.of("WorkoutRecorded", "WorkoutUpdated", "WorkoutDeleted");
@@ -118,22 +113,5 @@ class WorkoutKafkaIntegrationTest extends WorkoutBrokerTestSupport {
             assertEquals(new BigDecimal("12.345"), set.get("weight").decimalValue());
             assertEquals(new BigDecimal("9.5"), set.get("rpe").decimalValue());
         }
-    }
-
-    private List<String> consume(UUID id) {
-        var values = new ArrayList<String>();
-        try (var consumer = new KafkaConsumer<>(Map.of("bootstrap.servers", KAFKA.getBootstrapServers(),
-                "group.id", UUID.randomUUID().toString(), "auto.offset.reset", "earliest",
-                "enable.auto.commit", false), new StringDeserializer(), new StringDeserializer())) {
-            consumer.subscribe(List.of(WorkoutRelay.TOPIC));
-            var deadline = Instant.now().plusSeconds(30);
-            while (values.size() < 4 && Instant.now().isBefore(deadline)) {
-                for (var record : consumer.poll(Duration.ofSeconds(1))) {
-                    assertEquals(id.toString(), record.key());
-                    values.add(record.value());
-                }
-            }
-        }
-        return values;
     }
 }

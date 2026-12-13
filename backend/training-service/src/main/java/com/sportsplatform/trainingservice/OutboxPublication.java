@@ -12,7 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
-class WorkoutPublication {
+class OutboxPublication {
     @Bean
     ProducerListener<Object, Object> producerListener() {
         // Spring's default error listener can log the record value. The relay handles its future.
@@ -21,21 +21,28 @@ class WorkoutPublication {
 
     @Bean
     @ConditionalOnProperty(name = "training.outbox.scheduling-enabled", matchIfMissing = true)
-    PublicationJob workoutPublicationJob(WorkoutRelay relay, JdbcClient jdbc) {
-        return new PublicationJob(relay, jdbc);
+    PublicationJob workoutPublicationJob(OutboxRelay relay, JdbcClient jdbc) {
+        return new PublicationJob(relay, jdbc, OutboxStream.WORKOUT);
     }
 
-    record PublicationJob(WorkoutRelay relay, JdbcClient jdbc) implements HealthIndicator {
+    @Bean
+    @ConditionalOnProperty(name = "training.outbox.scheduling-enabled", matchIfMissing = true)
+    PublicationJob runPublicationJob(OutboxRelay relay, JdbcClient jdbc) {
+        return new PublicationJob(relay, jdbc, OutboxStream.RUN);
+    }
+
+    record PublicationJob(OutboxRelay relay, JdbcClient jdbc, OutboxStream stream) implements HealthIndicator {
         @Scheduled(fixedDelay = 1000)
         void publish() {
             for (int i = 0; i < 50; i++) {
-                if (!relay.publishNext()) break;
+                if (!relay.publishNext(stream)) break;
             }
         }
 
         @Scheduled(fixedDelay = 3600000)
         void expirePublished() {
-            jdbc.sql("DELETE FROM workout_outbox WHERE published_at < now() - interval '7 days'").update();
+            jdbc.sql("DELETE FROM %s WHERE published_at < now() - interval '7 days'"
+                    .formatted(stream.outbox)).update();
         }
 
         @Override
@@ -44,8 +51,8 @@ class WorkoutPublication {
                     SELECT count(*) AS pending, count(*) FILTER (WHERE quarantined) AS quarantined,
                            coalesce(extract(epoch FROM now() - min(created_at)), 0) AS age,
                            bool_or(attempts > 0) AS failed
-                    FROM workout_outbox WHERE published_at IS NULL
-                    """).query((rs, row) -> {
+                    FROM %s WHERE published_at IS NULL
+                    """.formatted(stream.outbox)).query((rs, row) -> {
                 long age = rs.getLong("age");
                 var status = rs.getBoolean("failed") || age > 300 ? Health.status("DEGRADED") : Health.up();
                 return status.withDetail("pending", rs.getLong("pending"))
