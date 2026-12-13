@@ -51,6 +51,8 @@ class WorkoutProjectionValidationTest {
             "subject-a" | 111
             "2026-12-01T10:00:00Z" | 112
             "2026-12-01T09:00:00Z" | "invalid"
+            "2026-12-01T09:00:00Z" | "+294277-01-01T00:00:00Z"
+            "2026-12-01T09:00:00Z" | "-5000-01-01T00:00:00Z"
             "exerciseId":null | "exerciseId":"invalid"
             "A" | " "
             "repetitions":2 | "repetitions":0

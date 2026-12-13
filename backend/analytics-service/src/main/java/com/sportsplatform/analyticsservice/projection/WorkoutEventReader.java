@@ -17,6 +17,9 @@ import tools.jackson.databind.type.LogicalType;
 
 @Component
 class WorkoutEventReader {
+    // PostgreSQL timestamptz, including the upper bound after rounding to microseconds.
+    private static final Instant FIRST_TIMESTAMP = Instant.parse("-4713-11-24T00:00:00Z");
+    private static final Instant LAST_TIMESTAMP = Instant.parse("+294276-12-31T23:59:59.999999499Z");
     private final Validator validator;
     private final JsonMapper mapper = JsonMapper.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -60,7 +63,10 @@ class WorkoutEventReader {
                 || event.subjectId().contains("\0") || event.performedAt() == null || event.exercises() == null) {
             return false;
         }
-        Instant.parse(event.performedAt());
+        Instant performed = Instant.parse(event.performedAt());
+        if (performed.isBefore(FIRST_TIMESTAMP) || performed.isAfter(LAST_TIMESTAMP)) {
+            return false;
+        }
         return event.exercises().stream().noneMatch(exercise -> exercise.exerciseName().contains("\0"));
     }
 }
