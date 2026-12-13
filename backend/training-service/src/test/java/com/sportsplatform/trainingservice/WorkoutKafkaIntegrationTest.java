@@ -8,13 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.kafka.KafkaContainer;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -28,23 +22,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Testcontainers
 @SpringBootTest(properties = "training.outbox.scheduling-enabled=false")
-class WorkoutKafkaIntegrationTest {
-    @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");
-    @Container
-    static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.4.0")
-            .withEnv("KAFKA_MESSAGE_MAX_BYTES", "4194304");
-
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        registry.add("TRAINING_DB_URL", POSTGRES::getJdbcUrl);
-        registry.add("TRAINING_DB_USERNAME", POSTGRES::getUsername);
-        registry.add("TRAINING_DB_PASSWORD", POSTGRES::getPassword);
-        registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
-    }
-
+class WorkoutKafkaIntegrationTest extends WorkoutBrokerTestSupport {
     @Autowired WorkoutService workouts;
     @Autowired WorkoutRelay relay;
     @Autowired JdbcClient jdbc;
