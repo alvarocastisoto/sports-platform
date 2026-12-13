@@ -20,7 +20,7 @@ Abre el POM raíz como proyecto Maven en IntelliJ, selecciona Maven Wrapper y co
 .\mvnw.cmd -pl backend/api-gateway verify
 ```
 
-Las pruebas arrancan cada aplicación en un puerto aleatorio. Las pruebas de integración usan PostgreSQL real con Testcontainers. El arranque normal de cada servicio de dominio requiere su propia base. Consulta el [aprovisionamiento de user, integration y analytics](docs/architecture/services.md) y la sección de training. Consulta la [guía del gateway](backend/api-gateway/README.md) para probar sus rutas iniciales. Keycloak proporciona identidad al gateway y a training.
+Las pruebas arrancan cada aplicación en un puerto aleatorio. Las pruebas de integración usan PostgreSQL real con Testcontainers. El arranque normal de cada servicio de dominio requiere su propia base. Consulta el [aprovisionamiento de user, integration y analytics](docs/architecture/services.md) y la sección de training. Consulta la [guía del gateway](backend/api-gateway/README.md) para probar sus rutas iniciales. Keycloak proporciona identidad al gateway, a training, a user-service y a analytics.
 
 ## Arranque rápido local
 
@@ -30,7 +30,7 @@ Con Java 25, Node 24.15+ (serie 24) y Docker Desktop iniciado con contenedores L
 node scripts/start-dev.mjs
 ```
 
-El lanzador compila gateway, user-service y training, instala dependencias web, crea un proyecto Compose local aislado por checkout, aprovisiona las bases propias de usuario y training y una cuenta de prueba, espera a los servicios y abre http://localhost:4200. Las credenciales aleatorias se guardan en `.local/dev-credentials.json` (ignorado por Git); el usuario y la contraseña de prueba aparecen en la terminal. No reutiliza el volumen del arranque manual. Ctrl+C detiene los procesos y contenedores de este lanzador sin eliminar sus datos. Los puertos 5432, 8180, 9092, 8080, 8081, 8082 y 4200 deben estar disponibles; detén antes el arranque manual. Usa `--no-open` para no abrir el navegador. El lanzador no ejecuta la suite de pruebas: consulta la sección de verificación del MVP.
+El lanzador compila gateway, user-service, training y analytics, instala dependencias web, crea un proyecto Compose local aislado por checkout, aprovisiona las bases propias de usuario, training y analytics y una cuenta de prueba, espera a los servicios y abre http://localhost:4200. Las credenciales aleatorias se guardan en `.local/dev-credentials.json` (ignorado por Git); el usuario y la contraseña de prueba aparecen en la terminal. No reutiliza el volumen del arranque manual. Ctrl+C detiene los procesos y contenedores de este lanzador sin eliminar sus datos. Los puertos 5432, 8180, 9092, 8080, 8081, 8082, 8084 y 4200 deben estar disponibles; detén antes el arranque manual. Usa `--no-open` para no abrir el navegador. El lanzador no ejecuta la suite de pruebas: consulta la sección de verificación del MVP.
 
 ## OIDC en gateway, user-service y training
 
@@ -71,7 +71,7 @@ Liquibase aplica el changelog propio al iniciar cada servicio. La primera migrac
 
 Compose inicia Apache Kafka 4.4.0 en `127.0.0.1:9092`. Para cambiar de puerto configura `KAFKA_PORT` en Compose y exporta `SPRING_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:PUERTO` para training. Comprueba el broker con `docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list`. El topic se crea al publicar por primera vez.
 
-Training guarda cada [evento v1](docs/architecture/contracts.md#eventos-de-sesión-v1) junto con la sesión. Si el broker está caído, REST sigue disponible. Sigue el [ADR-0005](docs/architecture/adr/0005-workout-outbox.md) para cargar históricos, revisar la cola y recuperar entregas. La verificación de training usa Kafka y PostgreSQL reales mediante Testcontainers. El consumidor de analytics queda pendiente.
+Training guarda cada [evento v1](docs/architecture/contracts.md#eventos-de-sesión-v1) junto con la sesión. Si el broker está caído, REST sigue disponible. Sigue el [ADR-0005](docs/architecture/adr/0005-workout-outbox.md) para cargar históricos, revisar la cola y recuperar entregas. La verificación de training usa Kafka y PostgreSQL reales mediante Testcontainers. Analytics consume el mismo topic y sirve el [resumen de fuerza](docs/architecture/analytics.md) mediante el gateway. Para el arranque manual configura su base independiente, el mismo broker y el emisor OIDC. Ejecuta `./mvnw -pl backend/analytics-service spring-boot:run`.
 
 ## PostgreSQL y Keycloak locales
 

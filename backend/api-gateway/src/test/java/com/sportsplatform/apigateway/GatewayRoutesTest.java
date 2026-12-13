@@ -38,6 +38,7 @@ class GatewayRoutesTest {
     private static final HttpServer JWKS = startJwks();
     private static final HttpServer USER = startUpstream("user");
     private static final HttpServer TRAINING = startUpstream("training");
+    private static final HttpServer ANALYTICS = startUpstream("analytics");
 
     @LocalServerPort
     private int port;
@@ -46,6 +47,7 @@ class GatewayRoutesTest {
     static void serviceUrls(DynamicPropertyRegistry registry) {
         registry.add("USER_SERVICE_URL", () -> origin(USER));
         registry.add("TRAINING_SERVICE_URL", () -> origin(TRAINING));
+        registry.add("ANALYTICS_SERVICE_URL", () -> origin(ANALYTICS));
         registry.add("WEB_APP_ORIGIN", () -> WEB_ORIGIN);
         registry.add("OIDC_ISSUER_URI", () -> "http://127.0.0.1:" + JWKS.getAddress().getPort() + "/realms/test");
     }
@@ -54,6 +56,7 @@ class GatewayRoutesTest {
     static void stopUpstreams() {
         USER.stop(0);
         TRAINING.stop(0);
+        ANALYTICS.stop(0);
         JWKS.stop(0);
     }
 
@@ -72,6 +75,18 @@ class GatewayRoutesTest {
             var history = send(client, authenticatedRequest("/api/v1/workouts?limit=20").GET());
             assertEquals(200, history.statusCode());
             assertEquals("training GET /api/v1/workouts?limit=20 bearer=true", history.body());
+        }
+    }
+
+    @Test
+    void forwardsAuthenticatedAnalyticsQueriesOnly() throws Exception {
+        String path = "/api/v1/analytics/summary?from=2026-01-01&to=2026-02-01&zone=UTC&bucket=month";
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertEquals(401, send(client, request(path).GET()).statusCode());
+            var response = send(client, authenticatedRequest(path).GET());
+            assertEquals(200, response.statusCode());
+            assertEquals("analytics GET " + path + " bearer=true", response.body());
+            assertEquals(404, send(client, authenticatedRequest("/api/v1/analytics/internal").GET()).statusCode());
         }
     }
 

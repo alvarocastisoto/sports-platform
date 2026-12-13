@@ -1,6 +1,6 @@
-# Contrato de preparación de analítica
+# Analítica de fuerza
 
-KAN-9 define las medidas que podrá publicar analytics-service. La aplicación todavía no ofrece cálculos, gráficos ni endpoints de analítica.
+Analytics consume las sesiones de fuerza de training y calcula el resumen al consultar su proyección local. Los resultados reflejan las revisiones ya recibidas. La visualización corresponde a KAN-34.
 
 ## Fuerza
 
@@ -24,7 +24,7 @@ Ejemplo de referencia: 1 km en 300 s y 3 km en 1080 s producen 4 km y 345 s/km. 
 
 Agrupar por semana ISO desde el lunes o mes natural en una zona IANA explícita. Usar intervalos cerrados al inicio y abiertos al final, convirtiendo cada límite local a UTC por separado. Asignar la actividad a su instante de inicio. Comparar períodos completos de igual granularidad y marcar períodos parciales. Un período sin cobertura devuelve nulo. Cero representa una observación confirmada.
 
-## Interfaz propuesta
+## Interfaz REST
 
 `GET /api/v1/analytics/summary?from=2026-11-30&to=2026-12-07&zone=Europe%2FMadrid&bucket=week` requiere Bearer. Fechas locales, intervalo de hasta 366 días, granularidad `week` o `month`. Rechazar zona, fechas o granularidad inválidas con 400. La identidad procede solo del token validado. Sin token válido devolver 401. El cliente ECharts recibe datos ordenados y representa huecos para los nulos. Los cálculos pertenecen al servicio.
 
@@ -54,4 +54,13 @@ Agrupar por semana ISO desde el lunes o mes natural en una zona IANA explícita.
 
 ## Datos y límites de confianza
 
-Training publica los [hechos de fuerza v1](contracts.md#eventos-de-sesión-v1). El [ADR-0005](adr/0005-workout-outbox.md) define entrega y reconstrucción. KAN-33 implementará la proyección idempotente en la base propia de analytics. Cada revisión reemplaza la contribución anterior y el borrado la retira definitivamente. No consultar tablas de training ni almacenar texto de entrada, credenciales o rutas GPS.
+Training publica los [hechos de fuerza v1](contracts.md#eventos-de-sesión-v1). El [ADR-0005](adr/0005-workout-outbox.md) define entrega y reconstrucción. KAN-33 implementa la proyección idempotente en la base propia de analytics. Cada revisión reemplaza la contribución anterior y el borrado la retira definitivamente. No consultar tablas de training ni almacenar texto de entrada, credenciales o rutas GPS.
+
+## Lectura del resumen
+
+El ejemplo anterior muestra los campos principales. El esquema completo está en `GET /v3/api-docs` del servicio con Bearer. Cada período incluye `sets` y `sessions` sin duplicar sesiones que tengan varios ejercicios. Sin observaciones, ambos contadores y `strength` son nulos. `running` permanece nulo hasta disponer de hechos de carrera.
+
+- `strength` incluye el UUID opcional, el último nombre registrado en el período y la modalidad. Se ordena por primera aparición, con desempate por UUID de sesión y orden de serie. `loadRecord` y `bestSingle` conservan nombre histórico, sesión, instante, repeticiones y kg. `personalRecords` reúne los mejores levantamientos del intervalo consultado, incluidos sus extremos parciales. Sin sesiones es una lista vacía.
+- `eligibleSessions` y `eligibleSets` indican cobertura de Epley frente a `observedSessions` y `observedSets`. Una sesión elegible tiene al menos una serie elegible en esa agrupación.
+- `progress` compara volumen, cargas, estimación y recuentos con la misma agrupación del período inmediatamente anterior dentro de la consulta. `sessionProgress` y `setProgress` comparan recuentos globales. Se devuelven `absolute` y `percentage` por métrica. Sin base comparable el cambio es nulo. Con base cero solo es nulo el porcentaje. Una ventana recortada o aún sin concluir es parcial y no se compara. Nunca se saltan huecos.
+- Se conserva la precisión decimal en pesos y volúmenes. El resultado de Epley y su diferencia se presentan con seis decimales y los porcentajes con dos, redondeando las mitades hacia fuera de cero.
