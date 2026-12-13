@@ -15,13 +15,7 @@
         </summary>
         <p>
           Separa ejercicios con un salto de línea o punto y coma. Indica kg o lb y carga total o por
-          mancuerna. Para combinar series, escribe «Curl 8x20 kg y 10/9/8 con 17,5 kg por
-          mancuerna».
-        </p>
-        <p>
-          Para corregir el borrador, escribe un cambio cada vez. Prueba «Cambia ejercicio 1 por
-          Remo», «Corrige ejercicio 1 serie 2 a 8 repeticiones» o «Cambia ejercicio 1 serie 2 a 20
-          kg». Al cambiar el peso se mantiene la modalidad.
+          mancuerna.
         </p>
         <label
           >Texto del entrenamiento
@@ -49,6 +43,17 @@
             }
           </div>
         }
+        <details>
+          <summary>Ejemplos de series y correcciones</summary>
+          <p>Combina series con «Curl 8x20 kg y 10/9/8 con 17,5 kg por mancuerna».</p>
+          <p>Para corregir el borrador, escribe un cambio cada vez.</p>
+          <ul>
+            <li>Cambia ejercicio 1 por Remo</li>
+            <li>Corrige ejercicio 1 serie 2 a 8 repeticiones</li>
+            <li>Cambia ejercicio 1 serie 2 a 20 kg</li>
+          </ul>
+          <p>Al cambiar el peso se mantiene la modalidad.</p>
+        </details>
       </details>
       @if (text.trim()) {
         <p class="hint">Prepara la vista previa o borra el texto para poder guardar.</p>
