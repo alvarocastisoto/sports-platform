@@ -76,7 +76,8 @@ export class AndroidOidc {
   }
 
   async login(client: Keycloak) {
-    const url = await client.createLoginUrl();
+    // Volver atrás en la confirmación de logout puede dejar activa la cookie SSO del navegador.
+    const url = await client.createLoginUrl({ prompt: 'login' });
     rememberLogin(url);
     await Browser.open({ url });
   }

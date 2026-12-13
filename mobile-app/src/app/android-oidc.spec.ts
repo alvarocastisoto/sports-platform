@@ -52,8 +52,13 @@ it('uses the registered logout URI even when Capacitor exposes Cordova', async (
     const initialized = vi.fn<(client: Keycloak) => void>();
     await oidc.initialize(initialized, vi.fn());
     const client = initialized.mock.calls[0][0];
+    await oidc.login(client);
+    const login = new URL(vi.mocked(Browser.open).mock.calls[0][0].url);
+    expect(login.searchParams.get('prompt')).toBe('login');
+    expect(login.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(login.searchParams.get('redirect_uri')).toBe(callback);
     await oidc.logout(client);
-    const url = new URL(vi.mocked(Browser.open).mock.calls[0][0].url);
+    const url = new URL(vi.mocked(Browser.open).mock.calls[1][0].url);
     expect(url.searchParams.get('post_logout_redirect_uri')).toBe(
       'com.sportsplatform.mobile://auth/logout',
     );

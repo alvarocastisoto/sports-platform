@@ -26,6 +26,8 @@ curl -fsS http://localhost:8080/actuator/health
 adb shell wm size 720x1600
 adb shell wm density 320
 adb shell input keyevent 82
+# Chrome necesita aceptar los argumentos de Playwright en una imagen sin root.
+adb shell am set-debug-app --persistent com.android.chrome
 adb reverse tcp:8180 tcp:8180
 adb reverse tcp:8080 tcp:8080
 cd mobile-app
