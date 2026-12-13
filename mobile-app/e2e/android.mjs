@@ -38,8 +38,10 @@ try {
   expect(auth.get('code_challenge_method')).toBe('S256');
   expect(auth.get('client_id')).toBe('sports-platform-android');
   await login.locator('#username').fill(username);
-  await login.locator('#password').fill(password);
-  await login.locator('#kc-login').click({ noWaitAfter: true });
+  const passwordField = login.locator('#password');
+  await passwordField.fill(password);
+  // El teclado de Android puede cubrir el botón de envío en una pestaña de Chrome.
+  await passwordField.press('Enter', { noWaitAfter: true });
   await button('Cerrar sesión').waitFor();
   console.log('Login PKCE y retorno a Android correctos');
   await page.getByRole('link', { name: 'Entrenar', exact: true }).click();
