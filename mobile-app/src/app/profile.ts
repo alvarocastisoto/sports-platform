@@ -1,3 +1,4 @@
+import { gatewayOrigin } from './android-local';
 import { Injectable, inject } from '@angular/core';
 import { Session } from './session';
 
@@ -23,7 +24,7 @@ export class ProfileApi {
   private async request(profile?: Profile): Promise<Profile> {
     const headers = new Headers({ Authorization: 'Bearer ' + (await this.session.accessToken()) });
     if (profile) headers.set('Content-Type', 'application/json');
-    const response = await fetch('/api/v1/users/me', {
+    const response = await fetch(gatewayOrigin + '/api/v1/users/me', {
       method: profile ? 'PUT' : 'GET',
       headers,
       body: JSON.stringify(profile),

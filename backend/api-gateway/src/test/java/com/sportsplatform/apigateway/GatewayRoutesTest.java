@@ -89,6 +89,10 @@ class GatewayRoutesTest {
             assertEquals(200, allowed.statusCode());
             assertEquals(WEB_ORIGIN, allowed.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
 
+            var android = send(client, preflight("https://localhost"));
+            assertEquals(403, android.statusCode());
+            assertTrue(android.headers().allValues("Access-Control-Allow-Origin").isEmpty());
+
             var profile = send(client, preflight(WEB_ORIGIN, "/api/v1/users/me", "PUT"));
             assertEquals(200, profile.statusCode());
             assertEquals(WEB_ORIGIN, profile.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());

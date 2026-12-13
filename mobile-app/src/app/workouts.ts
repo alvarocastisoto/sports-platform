@@ -1,3 +1,4 @@
+import { gatewayOrigin } from './android-local';
 import { Injectable, inject } from '@angular/core';
 import { Session } from './session';
 
@@ -58,7 +59,7 @@ export class WorkoutError extends Error {
 @Injectable({ providedIn: 'root' })
 export class Workouts {
   private readonly session = inject(Session);
-  private readonly url = '/api/v1/workouts';
+  private readonly url = gatewayOrigin + '/api/v1/workouts';
 
   private readonly pendingWrites = new Set<Promise<unknown>>();
 
