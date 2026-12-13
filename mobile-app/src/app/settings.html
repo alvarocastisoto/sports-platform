@@ -1,0 +1,75 @@
+<ion-content>
+  <section class="page">
+    <a class="link" routerLink="/inicio">Volver a Inicio</a>
+    <h1>Perfil deportivo</h1>
+    @if (loading()) {
+      <p role="status">Cargando tu perfil…</p>
+    } @else if (failed()) {
+      <p role="alert">No se pudo cargar el perfil.</p>
+      <button class="quiet" (click)="ionViewWillEnter()">Reintentar</button>
+    } @else {
+      <form class="panel stack" [formGroup]="form" (ngSubmit)="save()" (input)="clearFeedback()">
+        <div class="split">
+          <label
+            >Zona horaria
+            <input
+              formControlName="timeZone"
+              list="zones"
+              required
+              [readOnly]="saving()"
+              aria-describedby="zone-help"
+            />
+            <small id="zone-help">Usa un nombre IANA como Europe/Madrid o UTC.</small>
+          </label>
+          <datalist id="zones">
+            @for (zone of zones; track zone) {
+              <option [value]="zone"></option>
+            }
+          </datalist>
+          <label
+            >Unidades preferidas
+            <select formControlName="unitSystem" [attr.disabled]="saving() ? '' : null">
+              <option value="METRIC">Métricas (kg, km)</option>
+              <option value="IMPERIAL">Imperiales (lb, mi)</option>
+            </select>
+          </label>
+        </div>
+        <label
+          >Deportes
+          <small id="sports-help"
+            >Uno por línea, hasta 10 deportes de 50 caracteres cada uno.</small
+          >
+          <textarea
+            rows="3"
+            formControlName="sports"
+            aria-describedby="sports-help"
+            [readOnly]="saving()"
+            placeholder="Natación"
+          ></textarea>
+        </label>
+        <label
+          >Objetivos personales
+          <small id="goals-help"
+            >Uno por línea, hasta 10 objetivos de 200 caracteres cada uno.</small
+          >
+          <textarea
+            rows="4"
+            formControlName="goals"
+            aria-describedby="goals-help"
+            [readOnly]="saving()"
+            placeholder="Nadar dos veces por semana"
+          ></textarea>
+        </label>
+        @if (error()) {
+          <p role="alert">{{ error() }}</p>
+        }
+        @if (saved()) {
+          <p role="status">Perfil guardado.</p>
+        }
+        <button type="submit" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : 'Guardar perfil' }}
+        </button>
+      </form>
+    }
+  </section>
+</ion-content>
