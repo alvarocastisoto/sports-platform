@@ -22,12 +22,13 @@ class WorkoutService {
             new WorkoutSummary(rs.getObject("id", UUID.class), rs.getObject("performed_at", OffsetDateTime.class));
 
     private final JdbcClient jdbc;
-
     private final ExerciseCatalog catalog;
+    private final WorkoutOutbox outbox;
 
-    WorkoutService(JdbcClient jdbc, ExerciseCatalog catalog) {
+    WorkoutService(JdbcClient jdbc, ExerciseCatalog catalog, WorkoutOutbox outbox) {
         this.jdbc = jdbc;
         this.catalog = catalog;
+        this.outbox = outbox;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +86,7 @@ class WorkoutService {
                         """)
                 .param("id", id).param("owner", owner).param("revision", revision).update();
         if (deleted == 0) throw writeFailure(owner, id);
+        outbox.append(WorkoutEvent.deleted(id, revision + 1));
     }
 
     private ResponseStatusException writeFailure(String owner, UUID id) {
@@ -108,7 +110,9 @@ class WorkoutService {
                 insertSet(id, exercisePosition, setPosition, exercise.sets().get(setPosition));
             }
         }
-        return get(owner, id);
+        WorkoutDetail saved = get(owner, id);
+        outbox.append(WorkoutEvent.snapshot(owner, saved));
+        return saved;
     }
 
     @Transactional(readOnly = true)
