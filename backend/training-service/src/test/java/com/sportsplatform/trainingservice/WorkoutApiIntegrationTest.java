@@ -22,6 +22,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,6 +50,134 @@ class WorkoutApiIntegrationTest {
     private static final String PRESS = """
             {"name":"Press francés","variant":"Sentado","equipment":"Barra","aliases":["Tríceps"]}
             """;
+
+    private static final String WORKOUTS = "/api/v1/workouts";
+    private static final String SESSION = """
+            {"performedAt":"2026-12-08T10:15:00Z","exercises":[{"exerciseName":"Press",
+             "sets":[{"repetitions":8,"weight":10,"weightUnit":"kg","weightMode":"TOTAL"}]}]}
+            """;
+    private static final String EDIT = """
+            {"performedAt":"2026-12-09T10:15:00Z","exercises":[{"exerciseName":"Remo",
+             "sets":[{"repetitions":6,"weight":12.345,"weightUnit":"lb","weightMode":"PER_DUMBBELL","rpe":7.5},
+                     {"repetitions":4,"weight":11,"weightUnit":"kg","weightMode":"TOTAL"}]}]}
+            """;
+
+    private String createSession(String subject) throws Exception {
+        return mvc.perform(post(WORKOUTS).with(jwt().jwt(token -> token.subject(subject)))
+                        .contentType("application/json").content(SESSION))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.revision").value(1))
+                .andReturn().getResponse().getHeader("Location");
+    }
+
+    @Test
+    void replacesAndDeletesOnlyOwnCurrentRevision() throws Exception {
+        String path = createSession("edit-owner");
+        UUID id = UUID.fromString(path.substring(WORKOUTS.length() + 1));
+        var owner = jwt().jwt(token -> token.subject("edit-owner"));
+        var other = jwt().jwt(token -> token.subject("edit-other"));
+        mvc.perform(put(path + "?revision=1").contentType("application/json").content(EDIT))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete(path + "?revision=1")).andExpect(status().isUnauthorized());
+        for (String query : List.of("", "?revision=", "?revision=abc", "?revision=0", "?revision=-1")) {
+            mvc.perform(put(path + query).with(owner).contentType("application/json").content(EDIT))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+            mvc.perform(delete(path + query).with(owner)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+        for (int revision : List.of(1, 2)) {
+            mvc.perform(put(path + "?revision=" + revision).with(other).contentType("application/json").content(EDIT))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("WORKOUT_NOT_FOUND"));
+            mvc.perform(delete(path + "?revision=" + revision).with(other)).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("WORKOUT_NOT_FOUND"));
+        }
+        mvc.perform(put(path + "?revision=1").with(owner).contentType("application/json")
+                        .content(EDIT.replace("12.345", "12.3456")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(put(path + "?revision=1").with(owner).contentType("application/json").content(EDIT))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.workoutId").value(id.toString()))
+                .andExpect(jsonPath("$.exercises[0].sets[0].weight").value(12.345))
+                .andExpect(jsonPath("$.exercises[0].sets[0].weightUnit").value("lb"))
+                .andExpect(jsonPath("$.exercises[0].sets[0].weightMode").value("PER_DUMBBELL"))
+                .andExpect(jsonPath("$.exercises[0].sets[0].rpe").value(7.5));
+        mvc.perform(put(path + "?revision=1").with(owner).contentType("application/json").content(SESSION))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("WORKOUT_REVISION_CONFLICT"));
+        mvc.perform(delete(path + "?revision=1").with(owner)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("WORKOUT_REVISION_CONFLICT"));
+        mvc.perform(get(path).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.exercises[0].exerciseName").value("Remo"))
+                .andExpect(jsonPath("$.exercises[0].sets[1].repetitions").value(4));
+        mvc.perform(get(WORKOUTS).with(owner)).andExpect(jsonPath("$.items[0].performedAt").value("2026-12-09T10:15:00Z"));
+        mvc.perform(delete(path + "?revision=2").with(owner)).andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+        mvc.perform(get(path).with(owner)).andExpect(status().isNotFound());
+        mvc.perform(get(WORKOUTS).with(owner)).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(delete(path + "?revision=2").with(owner)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("WORKOUT_NOT_FOUND"));
+        mvc.perform(put(path + "?revision=2").with(owner).contentType("application/json").content(EDIT))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("WORKOUT_NOT_FOUND"));
+        assertEquals(3L, jdbc.sql("SELECT revision FROM workout_deletions WHERE workout_id = ?")
+                .param(id).query(Long.class).single());
+        assertEquals(0, jdbc.sql("SELECT count(*) FROM workout_sets WHERE workout_id = ?")
+                .param(id).query(Integer.class).single());
+        assertEquals(0, jdbc.sql("SELECT count(*) FROM workout_exercises WHERE workout_id = ?")
+                .param(id).query(Integer.class).single());
+    }
+
+    @Test
+    void rollsBackTheEntireReplacementWhenSecondExerciseIsForeign() throws Exception {
+        String path = createSession("rollback-owner");
+        var owner = jwt().jwt(token -> token.subject("rollback-owner"));
+        String foreign = mvc.perform(post(CATALOG).with(jwt().jwt(token -> token.subject("rollback-other")))
+                        .contentType("application/json").content(PRESS))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String invalid = """
+                {"performedAt":"2026-12-09T10:15:00Z","exercises":[
+                 {"exerciseName":"Remo","sets":[{"repetitions":4,"weight":11,"weightUnit":"kg","weightMode":"TOTAL"}]},
+                 {"exerciseId":"%s","exerciseName":"Triceps",
+                  "sets":[{"repetitions":6,"weight":12,"weightUnit":"kg","weightMode":"TOTAL"}]}]}
+                """.formatted(foreign.substring(CATALOG.length() + 1));
+        mvc.perform(put(path + "?revision=1").with(owner).contentType("application/json").content(invalid))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("EXERCISE_NOT_FOUND"));
+        mvc.perform(get(path).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.performedAt").value("2026-12-08T10:15:00Z"))
+                .andExpect(jsonPath("$.exercises.length()").value(1))
+                .andExpect(jsonPath("$.exercises[0].exerciseName").value("Press"))
+                .andExpect(jsonPath("$.exercises[0].sets[0].repetitions").value(8));
+    }
+
+    @Test
+    void keepsFreeTextUnlinkedButResolvesANewExercise() throws Exception {
+        String path = createSession("free-text-owner");
+        var owner = jwt().jwt(token -> token.subject("free-text-owner"));
+        String catalog = mvc.perform(post(CATALOG).with(owner).contentType("application/json")
+                        .content("{\"name\":\"Press\",\"aliases\":[\"Banca\"]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        mvc.perform(put(path + "?revision=1").with(owner).contentType("application/json")
+                        .content(SESSION.replace("10:15", "11:15")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].exerciseId").doesNotExist());
+        mvc.perform(put(path + "?revision=2").with(owner).contentType("application/json")
+                        .content(SESSION.replace("Press", "Banca")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].exerciseId")
+                        .value(catalog.substring(CATALOG.length() + 1)));
+    }
+
+    @Test
+    void concurrentUpdatesWithTheSameRevisionHaveOneWinner() throws Exception {
+        String path = createSession("race-owner");
+        var start = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var results = List.of(EDIT, SESSION).stream().map(body -> pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                return mvc.perform(put(path + "?revision=1").with(jwt().jwt(token -> token.subject("race-owner")))
+                        .contentType("application/json").content(body)).andReturn().getResponse().getStatus();
+            })).toList();
+            assertEquals(Set.of(200, 409), Set.of(results.getFirst().get(15, TimeUnit.SECONDS),
+                    results.getLast().get(15, TimeUnit.SECONDS)));
+        }
+        mvc.perform(get(path).with(jwt().jwt(token -> token.subject("race-owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+    }
 
     @Test
     void managesPrivateCatalogAndRejectsNormalizedDuplicates() throws Exception {
@@ -123,7 +256,15 @@ class WorkoutApiIntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
         mvc.perform(put(location).with(owner).contentType("application/json").content("{\"name\":\"Otro\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.exerciseId").value(id));
+        mvc.perform(put(workout + "?revision=1").with(owner).contentType("application/json").content(selected))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].exerciseId").value(id));
         mvc.perform(delete(location).with(owner)).andExpect(status().isNoContent());
+        mvc.perform(put(workout + "?revision=2").with(owner).contentType("application/json")
+                        .content(selected.replace("Triceps", "Otro")))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("EXERCISE_NOT_FOUND"));
+        mvc.perform(put(workout + "?revision=2").with(owner).contentType("application/json").content(selected))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(3))
+                .andExpect(jsonPath("$.exercises[0].exerciseId").value(id));
         mvc.perform(post("/api/v1/workouts").with(owner).contentType("application/json").content(selected))
                 .andExpect(status().isNotFound());
         mvc.perform(get(workout).with(owner)).andExpect(status().isOk())
@@ -203,7 +344,17 @@ class WorkoutApiIntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/v1/workouts'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/workouts/{workoutId}'].get").exists());
 
+        String detail = "$.paths['/api/v1/workouts/{workoutId}']";
+        api.andExpect(jsonPath("$.components.schemas.WorkoutDetail.properties.revision.format").value("int64"))
+                .andExpect(jsonPath(detail + ".put.responses['200']").exists())
+                .andExpect(jsonPath(detail + ".delete.responses['204']").exists());
+        for (String method : List.of("put", "delete")) {
+            api.andExpect(jsonPath(detail + "." + method + ".parameters[?(@.name == 'revision' && @.required == true)]")
+                    .isNotEmpty());
+        }
         for (String response : List.of(
+                "['/api/v1/workouts/{workoutId}'].put.responses['409']",
+                "['/api/v1/workouts/{workoutId}'].delete.responses['409']",
                 "['/api/v1/workouts'].post.responses['404']",
                 "['/api/v1/workouts/catalog'].post.responses['409']",
                 "['/api/v1/workouts/catalog/{exerciseId}'].get.responses['404']",

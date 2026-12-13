@@ -154,3 +154,14 @@ databaseChangeLog:
                   PRIMARY KEY (exercise_id, normalized_alias)
               );
               ALTER TABLE workout_exercises ADD COLUMN exercise_id UUID REFERENCES exercise_catalog(id);
+  - changeSet:
+      id: 0004-workout-revisions
+      author: sports-platform
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE workouts ADD COLUMN revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0);
+              CREATE TABLE workout_deletions (
+                  workout_id UUID PRIMARY KEY,
+                  revision BIGINT NOT NULL CHECK (revision > 1)
+              );

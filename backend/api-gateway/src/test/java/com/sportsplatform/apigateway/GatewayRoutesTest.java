@@ -105,7 +105,7 @@ class GatewayRoutesTest {
     }
 
     @Test
-    void allowsCatalogWritesButKeepsOtherWorkoutRoutesReadAndCreateOnly() throws Exception {
+    void allowsWritesOnlyForCatalogAndWorkoutIds() throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
             for (String method : List.of("PUT", "DELETE")) {
                 var catalogWrite = send(client,
@@ -114,9 +114,13 @@ class GatewayRoutesTest {
                 assertTrue(catalogWrite.headers().firstValue("Access-Control-Allow-Methods").orElseThrow()
                         .contains(method));
 
-                var workoutWrite = send(client,
-                        preflight(WEB_ORIGIN, "/api/v1/workouts/existing-id", method));
-                assertEquals(403, workoutWrite.statusCode());
+                String detail = "/api/v1/workouts/" + java.util.UUID.randomUUID() + "?revision=1";
+                assertEquals(200, send(client, preflight(WEB_ORIGIN, detail, method)).statusCode());
+                assertEquals(403, send(client, preflight("https://another.example", detail, method)).statusCode());
+                for (String path : List.of("/api/v1/workouts/existing-id", "/api/v1/workouts/preview",
+                        "/api/v1/workouts", "/api/v1/users/" + java.util.UUID.randomUUID())) {
+                    assertEquals(403, send(client, preflight(WEB_ORIGIN, path, method)).statusCode());
+                }
             }
         }
     }
