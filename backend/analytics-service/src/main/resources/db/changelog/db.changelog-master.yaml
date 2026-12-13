@@ -1,1 +1,32 @@
-databaseChangeLog: []
+databaseChangeLog:
+  - changeSet:
+      id: 0001-workout-projection
+      author: sports-platform
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE analytics_inbox (
+                  event_id UUID PRIMARY KEY
+              );
+              CREATE TABLE analytics_workouts (
+                  workout_id UUID PRIMARY KEY,
+                  revision BIGINT NOT NULL CHECK (revision > 0),
+                  deleted BOOLEAN NOT NULL,
+                  subject_id TEXT,
+                  performed_at TIMESTAMPTZ,
+                  exercises JSONB,
+                  CHECK (
+                      (deleted AND subject_id IS NULL AND performed_at IS NULL AND exercises IS NULL)
+                      OR (NOT deleted AND subject_id IS NOT NULL AND performed_at IS NOT NULL
+                          AND exercises IS NOT NULL AND jsonb_typeof(exercises) = 'array')
+                  )
+              );
+              CREATE INDEX ix_analytics_workouts_subject_time
+                  ON analytics_workouts(subject_id, performed_at) WHERE NOT deleted;
+              CREATE TABLE analytics_quarantine (
+                  topic TEXT NOT NULL,
+                  partition_id INTEGER NOT NULL,
+                  record_offset BIGINT NOT NULL,
+                  code TEXT NOT NULL,
+                  PRIMARY KEY (topic, partition_id, record_offset)
+              );

@@ -162,3 +162,7 @@ Training publica JSON UTF-8 en `training.workouts.v1` con el UUID de sesión com
 La zona debe pertenecer al catálogo IANA del JDK. Las unidades admitidas son `METRIC` (kg, km) e `IMPERIAL` (lb, mi). Cada lista conserva el orden y admite hasta 10 textos de una sola línea, sin caracteres de control, de hasta 50 caracteres por deporte y 200 por objetivo. Se eliminan los espacios exteriores y se rechazan entradas vacías o repetidas. Para borrar una lista, envía `[]`.
 
 Los campos desconocidos, incluidos identificadores de usuario, y los valores inválidos devuelven `400` con código `INVALID_PROFILE`. Sin un Bearer válido se recibe `401`. Solo el `sub` verificado identifica al propietario. El servicio guarda las preferencias sin modificar las sesiones ni consultar la base de training.
+
+## Resumen propio de fuerza (analytics-service)
+
+`GET /api/v1/analytics/summary` requiere Bearer y los parámetros locales `from`, `to`, `zone` y `bucket`. Véanse [fórmulas, ejemplo y períodos](analytics.md). El gateway conserva la consulta y el token. Analytics valida de nuevo la firma, el emisor, la audiencia, la vigencia y el sujeto. Solo consulta su proyección por el `sub` verificado. Responde con 200 incluso sin cobertura, 400 `INVALID_REQUEST` ante una ventana inválida o 401 sin token válido. El contrato de eventos v1 permanece intacto.
