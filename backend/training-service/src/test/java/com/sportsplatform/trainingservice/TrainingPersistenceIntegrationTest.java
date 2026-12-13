@@ -8,6 +8,7 @@ import liquibase.integration.spring.SpringLiquibase;
 import liquibase.resource.ClassLoaderResourceAccessor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -15,6 +16,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.sql.DataSource;
 import java.nio.file.Files;
@@ -70,14 +72,14 @@ class TrainingPersistenceIntegrationTest {
                 VALUES (?, 0, 0, 8, 10, 'kg', 'TOTAL')
                 """).param(workoutId).update();
 
-        startApplicationAndApplyMigration();
+        startApplicationAndApplyMigration(false);
         int appliedChangesets = countChangesets(trainingDataSource);
-        assertEquals(4, appliedChangesets);
+        assertEquals(5, appliedChangesets);
         runLiquibase(trainingDataSource);
 
         var catalog = new ExerciseCatalog(jdbc);
         catalog.create(owner, new CatalogInput("Press histórico", null, null, null));
-        var workout = new WorkoutService(jdbc, catalog).get(owner, workoutId);
+        var workout = new WorkoutService(jdbc, catalog, new WorkoutOutbox(jdbc, new JsonMapper())).get(owner, workoutId);
         assertEquals(1, workout.revision());
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
                 jdbc.sql("UPDATE workouts SET revision = 0 WHERE id = ?").param(workoutId).update());
@@ -88,6 +90,7 @@ class TrainingPersistenceIntegrationTest {
 
         assertEquals(appliedChangesets, countChangesets(trainingDataSource));
         assertWorkout(trainingDataSource, workoutId, owner, performedAt);
+        assertHistoricalBackfill(jdbc, workoutId, owner, performedAt);
         assertTrainingCannotReadKeycloakData();
         assertKeycloakCannotConnectToTraining();
         assertUnsafeReprovisioningFailsWithoutChangingGrants();
@@ -156,16 +159,57 @@ class TrainingPersistenceIntegrationTest {
                 "-d", "postgres", "-f", "/tmp/provision-training-db.sql");
     }
 
-    private static void startApplicationAndApplyMigration() {
+    private static void assertHistoricalBackfill(JdbcClient jdbc, UUID workoutId, String owner, OffsetDateTime performedAt) {
+        assertEquals(0, jdbc.sql("SELECT count(*) FROM workout_outbox").query(Integer.class).single());
+        jdbc.sql("UPDATE workouts SET revision = 4 WHERE id = ?").param(workoutId).update();
+        jdbc.sql("""
+                INSERT INTO workout_deletions(workout_id, revision)
+                SELECT gen_random_uuid(), 3 FROM generate_series(1, 101)
+                """).update();
+
+        startApplicationAndApplyMigration(true);
+
+        var snapshot = jdbc.sql("SELECT payload FROM workout_outbox WHERE workout_id = ? AND revision = 4")
+                .param(workoutId).query(String.class).single();
+        var event = new JsonMapper().readTree(snapshot);
+        assertEquals("WorkoutUpdated", event.get("eventType").asString());
+        assertEquals(4, event.get("revision").asLong());
+        assertEquals(owner, event.get("subjectId").asString());
+        assertEquals(performedAt.toInstant().toString(), event.get("performedAt").asString());
+        var exercise = event.at("/exercises/0");
+        assertTrue(exercise.get("exerciseId").isNull());
+        assertEquals("Press histórico", exercise.get("exerciseName").asString());
+        assertEquals(8, exercise.at("/sets/0/repetitions").asInt());
+        assertEquals(101, jdbc.sql("""
+                SELECT count(*) FROM workout_deletions d JOIN workout_outbox o USING (workout_id, revision)
+                WHERE o.payload::jsonb ->> 'eventType' = 'WorkoutDeleted'
+                  AND o.payload::jsonb ->> 'workoutId' = d.workout_id::text
+                  AND o.payload::jsonb ->> 'revision' = '3'
+                  AND o.payload::jsonb - ARRAY['eventId','eventType','schemaVersion','occurredAt','workoutId','revision']
+                      = '{}'::jsonb
+                """).query(Integer.class).single());
+    }
+
+    private static void startApplicationAndApplyMigration(boolean backfill) {
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TrainingServiceApplication.class)
                 .properties(
                         "spring.main.web-application-type=none",
+                        "training.outbox.backfill-enabled=" + backfill,
+                        "training.outbox.scheduling-enabled=false",
                         "TRAINING_DB_URL=" + databaseUrl("training"),
                         "TRAINING_DB_USERNAME=" + TRAINING_USERNAME,
                         "TRAINING_DB_PASSWORD=" + TRAINING_PASSWORD
                 )
                 .run()) {
             assertTrue(context.isActive());
+            if (backfill) {
+                var jdbc = context.getBean(JdbcClient.class);
+                String query = "SELECT event_id FROM workout_outbox ORDER BY event_id";
+                var eventIds = jdbc.sql(query).query(UUID.class).list();
+                assertEquals(102, eventIds.size());
+                context.getBean(WorkoutOutboxBackfill.class).run(new DefaultApplicationArguments());
+                assertEquals(eventIds, jdbc.sql(query).query(UUID.class).list());
+            }
         }
     }
 

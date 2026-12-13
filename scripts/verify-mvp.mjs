@@ -19,6 +19,7 @@ const environment = {
   KEYCLOAK_PORT: "28180",
   SPORTS_REALM_FILE: realmFile,
   POSTGRES_PORT: "25432",
+  KAFKA_PORT: "29092",
 };
 if (process.env.GITHUB_ACTIONS === "true") {
   for (const secret of [
@@ -166,6 +167,7 @@ try {
     TRAINING_DB_USERNAME: "training_service",
     TRAINING_DB_PASSWORD: dbPassword,
     TRAINING_DB_URL: "jdbc:postgresql://127.0.0.1:25432/training",
+    SPRING_KAFKA_BOOTSTRAP_SERVERS: "127.0.0.1:29092",
   });
   service("user-service", 28081, {
     USER_DB_USERNAME: "user_service",

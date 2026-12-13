@@ -165,3 +165,24 @@ databaseChangeLog:
                   workout_id UUID PRIMARY KEY,
                   revision BIGINT NOT NULL CHECK (revision > 1)
               );
+  - changeSet:
+      id: 0005-workout-outbox
+      author: sports-platform
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE workout_outbox (
+                  event_id UUID PRIMARY KEY,
+                  workout_id UUID NOT NULL,
+                  revision BIGINT NOT NULL CHECK (revision > 0),
+                  payload TEXT NOT NULL,
+                  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                  published_at TIMESTAMPTZ,
+                  quarantined BOOLEAN NOT NULL DEFAULT FALSE,
+                  UNIQUE (workout_id, revision)
+              );
+              CREATE INDEX ix_workout_outbox_pending
+                  ON workout_outbox(next_attempt_at, created_at, event_id)
+                  WHERE published_at IS NULL AND NOT quarantined;

@@ -196,7 +196,7 @@ try {
   assertRunning();
 
   const data = credentials();
-  composeEnv = { ...process.env, ...data, POSTGRES_PORT: '5432', KEYCLOAK_PORT: '8180' };
+  composeEnv = { ...process.env, ...data, POSTGRES_PORT: '5432', KAFKA_PORT: '9092', KEYCLOAK_PORT: '8180' };
 
   console.log('Compilando gateway, user-service y training...');
   const mavenArgs = ['-pl', 'backend/api-gateway,backend/user-service,backend/training-service', '-am', 'clean', 'package', '-DskipTests'];
@@ -222,6 +222,7 @@ try {
 
   service('training-service', java, 8082, {
     TRAINING_DB_URL: 'jdbc:postgresql://127.0.0.1:5432/training',
+    SPRING_KAFKA_BOOTSTRAP_SERVERS: '127.0.0.1:9092',
     TRAINING_DB_USERNAME: 'training_service', TRAINING_DB_PASSWORD: data.TRAINING_DB_PASSWORD,
   });
   await ready('http://127.0.0.1:8082/actuator/health');

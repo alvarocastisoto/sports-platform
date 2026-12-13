@@ -30,7 +30,7 @@ Con Java 25, Node 24.15+ (serie 24) y Docker Desktop iniciado con contenedores L
 node scripts/start-dev.mjs
 ```
 
-El lanzador compila gateway, user-service y training, instala dependencias web, crea un proyecto Compose local aislado por checkout, aprovisiona las bases propias de usuario y training y una cuenta de prueba, espera a los servicios y abre http://localhost:4200. Las credenciales aleatorias se guardan en `.local/dev-credentials.json` (ignorado por Git); el usuario y la contraseña de prueba aparecen en la terminal. No reutiliza el volumen del arranque manual. Ctrl+C detiene los procesos y contenedores de este lanzador sin eliminar sus datos. Los puertos 5432, 8180, 8080, 8081, 8082 y 4200 deben estar disponibles; detén antes el arranque manual. Usa `--no-open` para no abrir el navegador. El lanzador no ejecuta la suite de pruebas: consulta la sección de verificación del MVP.
+El lanzador compila gateway, user-service y training, instala dependencias web, crea un proyecto Compose local aislado por checkout, aprovisiona las bases propias de usuario y training y una cuenta de prueba, espera a los servicios y abre http://localhost:4200. Las credenciales aleatorias se guardan en `.local/dev-credentials.json` (ignorado por Git); el usuario y la contraseña de prueba aparecen en la terminal. No reutiliza el volumen del arranque manual. Ctrl+C detiene los procesos y contenedores de este lanzador sin eliminar sus datos. Los puertos 5432, 8180, 9092, 8080, 8081, 8082 y 4200 deben estar disponibles; detén antes el arranque manual. Usa `--no-open` para no abrir el navegador. El lanzador no ejecuta la suite de pruebas: consulta la sección de verificación del MVP.
 
 ## OIDC en gateway, user-service y training
 
@@ -67,11 +67,17 @@ export TRAINING_DB_PASSWORD
 
 Liquibase aplica el changelog propio al iniciar cada servicio. La primera migración de training crea solamente la tabla `workouts`; la base permanece propiedad del rol `training_service`. La URL, el nombre de usuario y la contraseña son obligatorios; el servicio no usa credenciales de respaldo. La prueba de integración ejecuta PostgreSQL 18.7 real con Testcontainers y comprueba migración repetida, persistencia y aislamiento entre bases. Ejecútala con `./mvnw -pl backend/training-service -am verify` desde un entorno con Docker operativo. `user-service` también requiere su base PostgreSQL propia `users`, URL `USER_DB_URL`, usuario `USER_DB_USERNAME` y contraseña `USER_DB_PASSWORD`; no consulta la base de training. En el arranque rápido, las credenciales se generan y la base `users` se aprovisiona con el rol dedicado `user_service`.
 
+## Eventos de entrenamiento
+
+Compose inicia Apache Kafka 4.4.0 en `127.0.0.1:9092`. Para cambiar de puerto configura `KAFKA_PORT` en Compose y exporta `SPRING_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:PUERTO` para training. Comprueba el broker con `docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list`. El topic se crea al publicar por primera vez.
+
+Training guarda cada [evento v1](docs/architecture/contracts.md#eventos-de-sesión-v1) junto con la sesión. Si el broker está caído, REST sigue disponible. Sigue el [ADR-0005](docs/architecture/adr/0005-workout-outbox.md) para cargar históricos, revisar la cola y recuperar entregas. La verificación de training usa Kafka y PostgreSQL reales mediante Testcontainers. El consumidor de analytics queda pendiente.
+
 ## PostgreSQL y Keycloak locales
 
 Docker Compose inicia PostgreSQL 18.7 y Keycloak 26.8.2 para desarrollo. Copia `.env.example` a `.env` y define `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN` y `KEYCLOAK_ADMIN_PASSWORD` con valores locales propios. No guardes credenciales reales en Git. Los puertos publicados por defecto son PostgreSQL `127.0.0.1:5432` y la consola de Keycloak `http://127.0.0.1:8180`; puedes cambiar `POSTGRES_PORT` o `KEYCLOAK_PORT` en `.env` para evitar conflictos.
 
-Inicia y espera a que ambos servicios estén listos:
+Inicia y espera a que los servicios estén listos:
 
 ```sh
 docker compose up -d --wait
@@ -99,7 +105,7 @@ Las cachés de dependencias usan los POM y la configuración del Wrapper para Ma
 
 ## Verificación completa del MVP
 
-Necesitas Java 25, Docker con contenedores Linux, Compose v2 y Node 24.15 o posterior de la serie 24. Desde la raíz, deja libres los puertos 24200, 28080, 28081, 28082, 28180 y 25432. Detén antes cualquier instancia manual del proyecto que los use.
+Necesitas Java 25, Docker con contenedores Linux, Compose v2 y Node 24.15 o posterior de la serie 24. Desde la raíz, deja libres los puertos 24200, 28080, 28081, 28082, 28180, 29092 y 25432. Detén antes cualquier instancia manual del proyecto que los use.
 
 ```bash
 ./mvnw verify

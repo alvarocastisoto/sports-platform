@@ -28,7 +28,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-@SpringBootTest
+@SpringBootTest(properties = "training.outbox.scheduling-enabled=false")
 @AutoConfigureMockMvc
 @Testcontainers
 class WorkoutApiIntegrationTest {
@@ -116,6 +116,8 @@ class WorkoutApiIntegrationTest {
                 .andExpect(jsonPath("$.code").value("WORKOUT_NOT_FOUND"));
         mvc.perform(put(path + "?revision=2").with(owner).contentType("application/json").content(EDIT))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("WORKOUT_NOT_FOUND"));
+        assertEquals(List.of(1L, 2L, 3L), jdbc.sql("SELECT revision FROM workout_outbox WHERE workout_id = ? ORDER BY revision")
+                .param(id).query(Long.class).list());
         assertEquals(3L, jdbc.sql("SELECT revision FROM workout_deletions WHERE workout_id = ?")
                 .param(id).query(Long.class).single());
         assertEquals(0, jdbc.sql("SELECT count(*) FROM workout_sets WHERE workout_id = ?")
@@ -175,6 +177,8 @@ class WorkoutApiIntegrationTest {
             assertEquals(Set.of(200, 409), Set.of(results.getFirst().get(15, TimeUnit.SECONDS),
                     results.getLast().get(15, TimeUnit.SECONDS)));
         }
+        assertEquals(2, jdbc.sql("SELECT count(*) FROM workout_outbox WHERE workout_id = ?")
+                .param(UUID.fromString(path.substring(WORKOUTS.length() + 1))).query(Integer.class).single());
         mvc.perform(get(path).with(jwt().jwt(token -> token.subject("race-owner"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
     }

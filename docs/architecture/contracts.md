@@ -113,11 +113,9 @@ Tras confirmación del usuario, elimina la sesión y sus filas dependientes. Dev
 
 Ambas operaciones comparan en la base de datos el UUID, el propietario del JWT y la revisión vista por el cliente. La revisión es un entero positivo obligatorio. Si falta o es inválida se devuelve `400 INVALID_REQUEST`. Una sesión ajena, inexistente o eliminada devuelve `404 WORKOUT_NOT_FOUND`. Una revisión obsoleta de una sesión propia vigente devuelve `409 WORKOUT_REVISION_CONFLICT`. El cliente conserva el borrador ante un conflicto hasta que el usuario decida descartarlo y recargar. Nunca reintenta automáticamente con una revisión nueva. Después de una modificación se vuelve a consultar el historial desde la primera página y se recalcula el resumen al entrar en Inicio.
 
-## Eventos futuros de sesión
+## Eventos de sesión v1
 
-`WorkoutRecorded` corresponde a la revisión 1. Cada `WorkoutUpdated` reemplazará la contribución anterior y `WorkoutDeleted` la retirará de forma terminal. Los consumidores conservarán la mayor revisión por UUID, incluso tras el borrado, e ignorarán revisiones iguales o anteriores. La revisión ordena cambios de una sesión y es independiente de `schemaVersion`. El registro mínimo de borrado no es una cola de eventos. Todavía no se publica en Kafka.
-
-Evento propuesto para analytics, cuando se implemente Kafka; no implica publicar datos actualmente. Esquema versionado y mínimo:
+Training publica JSON UTF-8 en `training.workouts.v1` con el UUID de sesión como clave de texto. [ADR-0005](adr/0005-workout-outbox.md) detalla entrega, retención y recuperación. Este contrato solo se aplica a sesiones confirmadas. La vista previa y el catálogo no emiten eventos.
 
 ```json
 {
@@ -128,11 +126,19 @@ Evento propuesto para analytics, cuando se implemente Kafka; no implica publicar
   "workoutId": "c09e0786-4f12-4562-9350-d8ab8a9b610f",
   "revision": 1,
   "subjectId": "oidc-subject-opaque",
-  "performedAt": "2026-12-08T10:15:00Z"
+  "performedAt": "2026-12-08T10:15:00Z",
+  "exercises": [{
+    "exerciseId": null,
+    "exerciseName": "Press de banca",
+    "sets": [{"repetitions": 8, "weight": 40.000, "weightUnit": "kg", "weightMode": "TOTAL", "rpe": null}]
+  }]
 }
 ```
 
-Clave Kafka propuesta: `workoutId`; destino/topic, política de retención, privacidad de `subjectId`, versionado compatible, outbox, reintentos, DLQ y reprocesamiento quedan por definir antes de implementación. La versión 1 permite contar sesiones y agruparlas por fecha. Las métricas de cargas y series requieren datos adicionales en un nuevo hecho o versión compatible, sin consultar la base de training. Consumidor deduplica por `eventId` y actualiza sus proyecciones idempotentemente; entrega al menos una vez es posible.
+- `WorkoutRecorded` lleva la revisión 1. `WorkoutUpdated` tiene la misma forma y una revisión mayor. Ambas son instantáneas completas y ordenadas. El sujeto opaco procede del sub validado del único emisor. El nombre registrado permite mostrar la variante histórica y agrupar nombres sin UUID. El UUID del catálogo y el RPE pueden ser nulos. Se mantienen los decimales, unidades y modalidades del registro. Se excluyen tokens, perfil, alias y texto del parser.
+- `WorkoutDeleted` lleva únicamente los seis primeros campos del ejemplo con el tipo correspondiente y la revisión terminal N+1. Es un hecho JSON con valor, incluso para borrados históricos sin sujeto. Retirar por UUID global y conservar la marca terminal.
+- `occurredAt` indica la generación del hecho en UTC, también durante una carga histórica. `performedAt` es el instante deportivo. El UUID del evento se conserva en reintentos. Deduplicar por `eventId` y aplicar solo revisiones mayores por `workoutId`, incluso tras un salto de revisión. No asumir orden de llegada ni reactivar sesiones borradas.
+- `schemaVersion` es independiente de la revisión. Admitir campos opcionales nuevos en v1 e ignorar los desconocidos. Un cambio incompatible requiere otra versión y topic, con transición coordinada de consumidores.
 
 ## Perfil propio (user-service)
 

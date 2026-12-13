@@ -54,6 +54,4 @@ Agrupar por semana ISO desde el lunes o mes natural en una zona IANA explícita.
 
 ## Datos y límites de confianza
 
-El [evento propuesto WorkoutRecorded v1](contracts.md) permitiría contar sesiones. Para estas métricas se necesitan hechos versionados adicionales con medidas de series o carrera, instante, sujeto opaco, identificador estable de actividad y revisión. Una corrección reemplaza la revisión anterior y un borrado retira su contribución. Deduplicar por identificador de evento e ignorar revisiones obsoletas. Conservar el mínimo necesario en la base de analytics, sin consultar tablas de training ni almacenar texto libre de entrada, credenciales o rutas GPS.
-
-Antes de publicar eventos, definir en otro ADR la entrega fiable, retención, correcciones, borrado y reconstrucción de proyecciones. Los cálculos completos y ECharts corresponden a una fase posterior.
+Training publica los [hechos de fuerza v1](contracts.md#eventos-de-sesión-v1). El [ADR-0005](adr/0005-workout-outbox.md) define entrega y reconstrucción. KAN-33 implementará la proyección idempotente en la base propia de analytics. Cada revisión reemplaza la contribución anterior y el borrado la retira definitivamente. No consultar tablas de training ni almacenar texto de entrada, credenciales o rutas GPS.
