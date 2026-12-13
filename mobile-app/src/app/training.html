@@ -6,7 +6,11 @@
   }
   <div class="split">
     <aside class="stack">
-      <details class="panel">
+      <app-dictation
+        [disabled]="formBusy()"
+        (transcript)="entry.open = true; appendDictation($event)"
+      />
+      <details #entry class="panel">
         <summary>
           <ion-icon [icon]="edit" aria-hidden="true" />Introducir por texto<ion-icon
             [icon]="down"

@@ -275,3 +275,54 @@ test('series variables, aclaraciones y correcciones sin guardar el borrador', as
   await expect(page.getByText(/Serie 4 · 7 × 15 kg por mancuerna/)).toBeVisible();
   expect(writes).toHaveLength(1);
 });
+
+test('dictado con motor de prueba, revisión y confirmación con el parser real', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.addInitScript(() => {
+    class TestRecognition {
+      static async available() {
+        return 'available';
+      }
+      processLocally = false;
+      lang = '';
+      onstart!: () => void;
+      onresult!: (event: unknown) => void;
+      start() {
+        if (!this.processLocally || this.lang !== 'es-ES') throw new Error();
+        this.onstart();
+        const transcript =
+          'Press banca, tres series de ocho con ochenta kilos. Press inclinado, diez, nueve y ocho repeticiones con mancuernas de treinta kilos.';
+        this.onresult({ results: [{ isFinal: true, 0: { transcript } }] });
+      }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: TestRecognition });
+  });
+  await login(page, 'athlete-one');
+  await page.getByRole('link', { name: 'Entrenar', exact: true }).click();
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/v1/workouts')) {
+      posts.push(new URL(request.url()).pathname);
+    }
+  });
+  await page.getByRole('button', { name: 'Dictar entrenamiento' }).click();
+  const text = page.getByLabel('Texto del entrenamiento');
+  const draft = 'Press banca 3x8 con 80 kg\nPress inclinado 10/9/8 con 30 kg por mancuerna';
+  await expect(text).toHaveValue(draft);
+  expect(posts).toEqual([]);
+  const preview = page.getByRole('button', { name: 'Preparar vista previa' });
+  await preview.click();
+  await expect(page.getByRole('alert')).toContainText('total o por mancuerna');
+  await text.fill(draft.replace('80 kg', '80 kg total'));
+  await preview.click();
+  await expect(page.getByLabel('Peso')).toHaveCount(6);
+  await expect(page.getByLabel('Repeticiones').last()).toHaveValue('8');
+  await page.getByLabel('Repeticiones').last().fill('7');
+  expect(posts).toEqual(['/api/v1/workouts/preview', '/api/v1/workouts/preview']);
+  await page.getByRole('button', { name: 'Confirmar y guardar' }).click();
+  await expect(page.getByText(/Serie 3 · 7 × 30 kg por mancuerna/)).toBeVisible();
+  expect(posts.slice(2)).toEqual(['/api/v1/workouts']);
+});

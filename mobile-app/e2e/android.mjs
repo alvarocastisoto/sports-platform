@@ -45,6 +45,22 @@ try {
   await button('Cerrar sesión').waitFor();
   console.log('Login PKCE y retorno a Android correctos');
   await page.getByRole('link', { name: 'Entrenar', exact: true }).click();
+  expect(await page.evaluate(() => window.Capacitor.isPluginAvailable('WorkoutSpeech'))).toBe(true);
+  const permission = pkg + ' android.permission.RECORD_AUDIO';
+  const status = page.locator('app-dictation [role=status]');
+  await device.shell('pm set-permission-flags ' + permission + ' user-fixed');
+  await button('Dictar entrenamiento').click();
+  await expect(status).toHaveText(/Micrófono bloqueado|Dictado local en español no disponible/);
+  console.log('Android sin permiso:', await status.innerText());
+  await device.shell('pm clear-permission-flags ' + permission + ' user-fixed');
+  await device.shell('pm grant ' + permission);
+  await button('Dictar entrenamiento').click();
+  await expect(status).toHaveText(/Escuchando|no disponible|No se entendió|No se pudo dictar/);
+  console.log('Android con permiso:', await status.innerText());
+  if (await button('Cancelar dictado').isVisible()) {
+    await button('Cancelar dictado').click();
+    await expect(status).toHaveText('Dictado cancelado.');
+  }
   await page.getByText('Introducir por texto').click();
   const text = page.getByLabel('Texto del entrenamiento');
   await text.fill('Remo: 2x8 @ 12 kg');
